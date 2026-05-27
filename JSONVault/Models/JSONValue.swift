@@ -1,7 +1,6 @@
 // JSONValue — Codable wrapper for arbitrary JSON values used in Entry storage
 import Foundation
 
-@frozen
 indirect enum JSONValue: Codable, Equatable {
     case null
     case bool(Bool)

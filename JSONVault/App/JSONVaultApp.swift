@@ -10,5 +10,13 @@ struct JSONVaultApp: App {
         Settings {
             EmptyView()
         }
+        .commands {
+            CommandGroup(after: .newItem) {
+                Button(String(localized: "Open Vault Window", comment: "Menu command")) {
+                    (NSApp.delegate as? AppDelegate)?.openVaultWindow()
+                }
+                .keyboardShortcut("o", modifiers: [.command, .shift])
+            }
+        }
     }
 }

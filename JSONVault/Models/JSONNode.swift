@@ -1,15 +1,13 @@
-// JSONNode — tree node for the collapsible JSON tree view (Step D/E)
+// JSONNode — tree node for the collapsible JSON tree view
 import Foundation
 
-/// A node in the display tree produced from a JSONValue.
 struct JSONNode: Identifiable {
     let id: UUID
-    let key: String?       // nil for array elements
+    let key: String?        // nil for root node
     let value: JSONValue
-    let path: String       // JSONPath string, e.g. "$.foo.bar[0]"
+    let path: String        // JSONPath, e.g. "$.foo.bar[0]"
     let depth: Int
-    var isExpanded: Bool
-    var children: [JSONNode]
+    let children: [JSONNode]
 
     var isLeaf: Bool {
         switch value {
@@ -17,5 +15,53 @@ struct JSONNode: Identifiable {
         case .object(let o): return o.isEmpty
         default:             return true
         }
+    }
+}
+
+// MARK: - Builder
+
+enum JSONTreeBuilder {
+    static func build(
+        value: JSONValue,
+        key: String? = nil,
+        path: String = "$",
+        depth: Int = 0
+    ) -> JSONNode {
+        let children: [JSONNode]
+        switch value {
+        case .object(let dict):
+            children = dict.keys.sorted().map { k in
+                build(value: dict[k] ?? .null, key: k, path: "\(path).\(k)", depth: depth + 1)
+            }
+        case .array(let arr):
+            children = arr.enumerated().map { i, v in
+                build(value: v, key: "[\(i)]", path: "\(path)[\(i)]", depth: depth + 1)
+            }
+        default:
+            children = []
+        }
+        return JSONNode(id: UUID(), key: key, value: value, path: path, depth: depth, children: children)
+    }
+
+    /// Returns paths of all non-leaf nodes (used to start fully expanded).
+    static func allContainerPaths(_ node: JSONNode) -> Set<String> {
+        guard !node.isLeaf else { return [] }
+        var paths: Set<String> = [node.path]
+        for child in node.children {
+            paths.formUnion(allContainerPaths(child))
+        }
+        return paths
+    }
+
+    /// Flattens the tree to only the rows that are currently visible.
+    static func visibleNodes(roots: [JSONNode], expanded: Set<String>) -> [JSONNode] {
+        var result = [JSONNode]()
+        for node in roots {
+            result.append(node)
+            if !node.isLeaf && expanded.contains(node.path) {
+                result.append(contentsOf: visibleNodes(roots: node.children, expanded: expanded))
+            }
+        }
+        return result
     }
 }

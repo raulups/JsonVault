@@ -1,5 +1,6 @@
 // Entry — a stored JSON payload in the vault
 import Foundation
+import CoreTransferable
 
 struct Entry: Identifiable, Codable, Equatable {
     let id: UUID
@@ -31,5 +32,13 @@ struct Entry: Identifiable, Codable, Equatable {
         self.updatedAt = updatedAt
         self.starred = starred
         self.tags = tags
+    }
+}
+
+// MARK: - Transferable
+
+extension Entry: Transferable {
+    static var transferRepresentation: some TransferRepresentation {
+        CodableRepresentation(contentType: .json)
     }
 }

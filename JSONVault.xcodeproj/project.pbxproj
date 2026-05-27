@@ -24,6 +24,9 @@
 		AF000000000000000000000F /* JSONCleanerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE000000000000000000000F /* JSONCleanerTests.swift */; };
 		AF0000000000000000000011 /* VaultStorageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000011 /* VaultStorageTests.swift */; };
 		AF0000000000000000000012 /* JSONDifferTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000012 /* JSONDifferTests.swift */; };
+		AF0000000000000000000013 /* VaultWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000013 /* VaultWindow.swift */; };
+		AF0000000000000000000014 /* EntryRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000014 /* EntryRowView.swift */; };
+		AF0000000000000000000015 /* DiffBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000015 /* DiffBar.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -56,6 +59,9 @@
 		AE000000000000000000000F /* JSONCleanerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONCleanerTests.swift; sourceTree = "<group>"; };
 		AE0000000000000000000011 /* VaultStorageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultStorageTests.swift; sourceTree = "<group>"; };
 		AE0000000000000000000012 /* JSONDifferTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONDifferTests.swift; sourceTree = "<group>"; };
+		AE0000000000000000000013 /* VaultWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultWindow.swift; sourceTree = "<group>"; };
+		AE0000000000000000000014 /* EntryRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryRowView.swift; sourceTree = "<group>"; };
+		AE0000000000000000000015 /* DiffBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiffBar.swift; sourceTree = "<group>"; };
 		AE0000000000000000000010 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -146,6 +152,9 @@
 			isa = PBXGroup;
 			children = (
 				AE000000000000000000000E /* PopoverView.swift */,
+				AE0000000000000000000013 /* VaultWindow.swift */,
+				AE0000000000000000000014 /* EntryRowView.swift */,
+				AE0000000000000000000015 /* DiffBar.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -272,6 +281,9 @@
 				AF000000000000000000000C /* PopoverViewModel.swift in Sources */,
 				AF000000000000000000000D /* VaultViewModel.swift in Sources */,
 				AF000000000000000000000E /* PopoverView.swift in Sources */,
+				AF0000000000000000000013 /* VaultWindow.swift in Sources */,
+				AF0000000000000000000014 /* EntryRowView.swift in Sources */,
+				AF0000000000000000000015 /* DiffBar.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

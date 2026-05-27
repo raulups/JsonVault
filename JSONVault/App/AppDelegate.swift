@@ -1,10 +1,13 @@
-// AppDelegate — manages app lifecycle and owns the MenuBarController
+// AppDelegate — manages app lifecycle, owns the menu bar controller and vault window
 import AppKit
+import SwiftUI
 import os.log
 
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let logger = Logger(subsystem: "com.raul.jsonvault", category: "AppDelegate")
     private var menuBarController: MenuBarController?
+    private var vaultWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         logger.info("JSON Vault launched")
@@ -13,5 +16,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
+    }
+
+    // MARK: - Vault window
+
+    func openVaultWindow() {
+        if let window = vaultWindow {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        let controller = NSHostingController(rootView: VaultWindow())
+        let window = NSWindow(contentViewController: controller)
+        window.title = String(localized: "JSON Vault", comment: "Vault window title")
+        window.titlebarAppearsTransparent = true
+        window.styleMask.insert(.fullSizeContentView)
+        window.setContentSize(NSSize(width: 1400, height: 900))
+        window.isReleasedWhenClosed = false
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        vaultWindow = window
     }
 }
