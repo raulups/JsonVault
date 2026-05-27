@@ -22,6 +22,8 @@
 		AF000000000000000000000D /* VaultViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE000000000000000000000D /* VaultViewModel.swift */; };
 		AF000000000000000000000E /* PopoverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE000000000000000000000E /* PopoverView.swift */; };
 		AF000000000000000000000F /* JSONCleanerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE000000000000000000000F /* JSONCleanerTests.swift */; };
+		AF0000000000000000000011 /* VaultStorageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000011 /* VaultStorageTests.swift */; };
+		AF0000000000000000000012 /* JSONDifferTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000012 /* JSONDifferTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -52,6 +54,8 @@
 		AE000000000000000000000D /* VaultViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultViewModel.swift; sourceTree = "<group>"; };
 		AE000000000000000000000E /* PopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverView.swift; sourceTree = "<group>"; };
 		AE000000000000000000000F /* JSONCleanerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONCleanerTests.swift; sourceTree = "<group>"; };
+		AE0000000000000000000011 /* VaultStorageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultStorageTests.swift; sourceTree = "<group>"; };
+		AE0000000000000000000012 /* JSONDifferTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONDifferTests.swift; sourceTree = "<group>"; };
 		AE0000000000000000000010 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -158,6 +162,8 @@
 			isa = PBXGroup;
 			children = (
 				AE000000000000000000000F /* JSONCleanerTests.swift */,
+				AE0000000000000000000011 /* VaultStorageTests.swift */,
+				AE0000000000000000000012 /* JSONDifferTests.swift */,
 			);
 			path = JSONVaultTests;
 			sourceTree = "<group>";
@@ -274,6 +280,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				AF000000000000000000000F /* JSONCleanerTests.swift in Sources */,
+				AF0000000000000000000011 /* VaultStorageTests.swift in Sources */,
+				AF0000000000000000000012 /* JSONDifferTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
