@@ -104,7 +104,8 @@ final class MenuBarController {
     }
 
     @objc private func openVaultWindow() {
-        Task { @MainActor in (NSApp.delegate as? AppDelegate)?.openVaultWindow() }
+        NSLog("[JSONVault] Context menu 'Open Vault Window' clicked")
+        NotificationCenter.default.post(name: .openVaultWindowRequested, object: nil)
     }
 
     @objc private func pasteAndSave() {

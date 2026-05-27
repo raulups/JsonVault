@@ -3,6 +3,10 @@ import AppKit
 import SwiftUI
 import os.log
 
+extension Notification.Name {
+    static let openVaultWindowRequested = Notification.Name("JSONVault.openVaultWindowRequested")
+}
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let logger = Logger(subsystem: "com.raul.jsonvault", category: "AppDelegate")
@@ -12,12 +16,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var windowDelegateProxy: VaultWindowDelegateProxy?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        logger.info("JSON Vault launched (activationPolicy=\(NSApp.activationPolicy().rawValue, privacy: .public))")
+        NSLog("[JSONVault] applicationDidFinishLaunching — activationPolicy=%d", NSApp.activationPolicy().rawValue)
+        logger.info("JSON Vault launched")
         ThemeMode.restoreSaved()
         menuBarController = MenuBarController()
         hotKeyService = HotKeyService()
         hotKeyService?.onFire = { [weak self] in
             self?.menuBarController?.togglePopover()
+        }
+        NotificationCenter.default.addObserver(
+            forName: .openVaultWindowRequested,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            NSLog("[JSONVault] openVaultWindowRequested notification received")
+            Task { @MainActor in self?.openVaultWindow() }
         }
     }
 
@@ -28,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Vault window
 
     func openVaultWindow() {
-        logger.info("openVaultWindow invoked")
+        NSLog("[JSONVault] openVaultWindow() ENTER — current policy=%d", NSApp.activationPolicy().rawValue)
 
         // Dismiss popover immediately (close, not performClose — which animates and stays on top)
         menuBarController?.closePopoverImmediately()
@@ -36,18 +49,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // CRITICAL for LSUIElement apps: must switch to .regular activation policy
         // before any window can become key. .accessory apps cannot activate windows.
         if NSApp.activationPolicy() != .regular {
-            NSApp.setActivationPolicy(.regular)
-            logger.info("Switched activation policy to .regular")
+            let ok = NSApp.setActivationPolicy(.regular)
+            NSLog("[JSONVault] setActivationPolicy(.regular) returned %@", ok ? "true" : "false")
         }
         NSApp.activate(ignoringOtherApps: true)
 
         if let window = vaultWindow {
-            logger.info("Reusing existing vault window")
+            NSLog("[JSONVault] Reusing existing vault window")
             window.makeKeyAndOrderFront(nil)
             return
         }
 
-        logger.info("Creating new vault window")
+        NSLog("[JSONVault] Creating new vault window")
         let controller = NSHostingController(rootView: VaultWindow())
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1400, height: 900),
@@ -70,7 +83,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         vaultWindow = window
         window.makeKeyAndOrderFront(nil)
-        logger.info("Vault window shown: frame=\(window.frame.debugDescription, privacy: .public) visible=\(window.isVisible, privacy: .public)")
+        NSLog("[JSONVault] Vault window shown — frame=%@ visible=%@",
+              NSStringFromRect(window.frame),
+              window.isVisible ? "YES" : "NO")
     }
 
     private func handleVaultWindowClosed() {

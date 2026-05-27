@@ -13,7 +13,7 @@ struct JSONVaultApp: App {
         .commands {
             CommandGroup(after: .newItem) {
                 Button(String(localized: "Open Vault Window", comment: "Menu command")) {
-                    (NSApp.delegate as? AppDelegate)?.openVaultWindow()
+                    NotificationCenter.default.post(name: .openVaultWindowRequested, object: nil)
                 }
                 .keyboardShortcut("o", modifiers: [.command, .shift])
             }

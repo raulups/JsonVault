@@ -259,7 +259,8 @@ struct PopoverView: View {
             .foregroundStyle(.secondary)
 
             Button {
-                (NSApp.delegate as? AppDelegate)?.openVaultWindow()
+                NSLog("[JSONVault] Popover 'Open Vault' button tapped")
+                NotificationCenter.default.post(name: .openVaultWindowRequested, object: nil)
             } label: {
                 Label(
                     String(localized: "Open Vault", comment: "Bottom bar"),
@@ -268,8 +269,7 @@ struct PopoverView: View {
                 .font(.system(size: 13))
             }
             .keyboardShortcut("o", modifiers: [.command, .shift])
-            .buttonStyle(.borderless)
-            .foregroundStyle(.secondary)
+            .buttonStyle(.bordered)
 
             Spacer()
 
