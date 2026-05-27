@@ -14,8 +14,10 @@ struct VaultWindow: View {
         }
         .overlay(alignment: .bottom) {
             if vm.compareMode, let diff = vm.diffResult {
-                DiffBar(result: diff)
-                    .transition(.move(edge: .bottom))
+                DiffBar(result: diff, onClear: {
+                    withAnimation(.spring(duration: 0.25)) { vm.toggleCompare() }
+                })
+                .transition(.move(edge: .bottom))
             }
         }
         .animation(.spring(duration: 0.25), value: vm.compareMode)
