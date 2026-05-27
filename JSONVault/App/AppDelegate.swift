@@ -9,9 +9,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var menuBarController: MenuBarController?
     private var vaultWindow: NSWindow?
     private var hotKeyService: HotKeyService?
+    private var windowDelegateProxy: VaultWindowDelegateProxy?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        logger.info("JSON Vault launched")
+        logger.info("JSON Vault launched (activationPolicy=\(NSApp.activationPolicy().rawValue, privacy: .public))")
         ThemeMode.restoreSaved()
         menuBarController = MenuBarController()
         hotKeyService = HotKeyService()
@@ -27,32 +28,61 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Vault window
 
     func openVaultWindow() {
-        // Dismiss popover first — it sits above regular windows and would obscure the vault
-        menuBarController?.closePopover()
+        logger.info("openVaultWindow invoked")
+
+        // Dismiss popover immediately (close, not performClose — which animates and stays on top)
+        menuBarController?.closePopoverImmediately()
+
+        // CRITICAL for LSUIElement apps: must switch to .regular activation policy
+        // before any window can become key. .accessory apps cannot activate windows.
+        if NSApp.activationPolicy() != .regular {
+            NSApp.setActivationPolicy(.regular)
+            logger.info("Switched activation policy to .regular")
+        }
+        NSApp.activate(ignoringOtherApps: true)
 
         if let window = vaultWindow {
-            bringWindowToFront(window)
+            logger.info("Reusing existing vault window")
+            window.makeKeyAndOrderFront(nil)
             return
         }
+
+        logger.info("Creating new vault window")
         let controller = NSHostingController(rootView: VaultWindow())
-        let window = NSWindow(contentViewController: controller)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 1400, height: 900),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        window.contentViewController = controller
         window.title = String(localized: "JSON Vault", comment: "Vault window title")
         window.titlebarAppearsTransparent = true
-        window.styleMask.insert(.fullSizeContentView)
-        window.setContentSize(NSSize(width: 1400, height: 900))
         window.isReleasedWhenClosed = false
-        // Show on whatever Space the user is currently on
-        window.collectionBehavior = [.managed, .participatesInCycle]
         window.center()
+
+        // Hook close → revert activation policy back to accessory
+        let proxy = VaultWindowDelegateProxy { [weak self] in
+            self?.handleVaultWindowClosed()
+        }
+        window.delegate = proxy
+        windowDelegateProxy = proxy
+
         vaultWindow = window
-        bringWindowToFront(window)
+        window.makeKeyAndOrderFront(nil)
+        logger.info("Vault window shown: frame=\(window.frame.debugDescription, privacy: .public) visible=\(window.isVisible, privacy: .public)")
     }
 
-    private func bringWindowToFront(_ window: NSWindow) {
-        // orderFrontRegardless bypasses activation requirements — works for LSUIElement apps
-        // on all macOS versions without relying on the deprecated ignoringOtherApps flag.
-        window.orderFrontRegardless()
-        window.makeKey()
-        NSApp.activate()
+    private func handleVaultWindowClosed() {
+        logger.info("Vault window closed — reverting to accessory policy")
+        // Revert to menu-bar-only mode when the user closes the vault window
+        NSApp.setActivationPolicy(.accessory)
     }
+}
+
+// Window-close listener that bridges the AppKit delegate callback into a Swift closure.
+private final class VaultWindowDelegateProxy: NSObject, NSWindowDelegate {
+    private let onClose: () -> Void
+    init(onClose: @escaping () -> Void) { self.onClose = onClose }
+    func windowWillClose(_ notification: Notification) { onClose() }
 }

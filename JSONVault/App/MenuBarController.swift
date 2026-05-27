@@ -79,6 +79,12 @@ final class MenuBarController {
         popover.performClose(nil)
     }
 
+    /// Closes the popover immediately (no animation) — used before opening another window
+    /// so the popover doesn't sit on top of it.
+    func closePopoverImmediately() {
+        if popover.isShown { popover.close() }
+    }
+
     private func showContextMenu() {
         let menu = NSMenu()
         menu.addItem(NSMenuItem(title: String(localized: "Open Vault Window", comment: "Context menu"), action: #selector(openVaultWindow), keyEquivalent: ""))
