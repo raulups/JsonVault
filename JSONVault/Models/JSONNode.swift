@@ -18,6 +18,16 @@ struct JSONNode: Identifiable {
     }
 }
 
+// MARK: - Convenience
+
+extension JSONNode {
+    /// Bridge from JSONSerialization `Any?` output → JSONNode tree.
+    static func fromAny(_ any: Any?) -> JSONNode {
+        let value = any.map { JSONValue.from(any: $0) } ?? .null
+        return JSONTreeBuilder.build(value: value)
+    }
+}
+
 // MARK: - Builder
 
 enum JSONTreeBuilder {

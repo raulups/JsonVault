@@ -27,6 +27,9 @@
 		AF0000000000000000000013 /* VaultWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000013 /* VaultWindow.swift */; };
 		AF0000000000000000000014 /* EntryRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000014 /* EntryRowView.swift */; };
 		AF0000000000000000000015 /* DiffBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000015 /* DiffBar.swift */; };
+		AF0000000000000000000016 /* Color+Palette.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000016 /* Color+Palette.swift */; };
+		AF0000000000000000000017 /* JSONTreeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000017 /* JSONTreeView.swift */; };
+		AF0000000000000000000018 /* PaneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000018 /* PaneView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -62,6 +65,9 @@
 		AE0000000000000000000013 /* VaultWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultWindow.swift; sourceTree = "<group>"; };
 		AE0000000000000000000014 /* EntryRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EntryRowView.swift; sourceTree = "<group>"; };
 		AE0000000000000000000015 /* DiffBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiffBar.swift; sourceTree = "<group>"; };
+		AE0000000000000000000016 /* Color+Palette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Color+Palette.swift"; sourceTree = "<group>"; };
+		AE0000000000000000000017 /* JSONTreeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONTreeView.swift; sourceTree = "<group>"; };
+		AE0000000000000000000018 /* PaneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaneView.swift; sourceTree = "<group>"; };
 		AE0000000000000000000010 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -155,6 +161,9 @@
 				AE0000000000000000000013 /* VaultWindow.swift */,
 				AE0000000000000000000014 /* EntryRowView.swift */,
 				AE0000000000000000000015 /* DiffBar.swift */,
+				AE0000000000000000000016 /* Color+Palette.swift */,
+				AE0000000000000000000017 /* JSONTreeView.swift */,
+				AE0000000000000000000018 /* PaneView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -284,6 +293,9 @@
 				AF0000000000000000000013 /* VaultWindow.swift in Sources */,
 				AF0000000000000000000014 /* EntryRowView.swift in Sources */,
 				AF0000000000000000000015 /* DiffBar.swift in Sources */,
+				AF0000000000000000000016 /* Color+Palette.swift in Sources */,
+				AF0000000000000000000017 /* JSONTreeView.swift in Sources */,
+				AF0000000000000000000018 /* PaneView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

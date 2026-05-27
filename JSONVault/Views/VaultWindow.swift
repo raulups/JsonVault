@@ -48,19 +48,21 @@ private struct SidebarView: View {
             Divider()
             importExportBar
         }
-        .background(.background)
+        .background(Color.vaultBgElev)
     }
 
     private var searchBar: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.vaultTextDim)
                 .font(.callout)
             TextField(String(localized: "Search", comment: "Search placeholder"), text: $vm.searchQuery)
                 .textFieldStyle(.plain)
+                .foregroundStyle(Color.vaultText)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
+        .background(Color.vaultBgDeep)
     }
 
     @ViewBuilder
@@ -71,6 +73,7 @@ private struct SidebarView: View {
                 systemImage: "tray",
                 description: Text(String(localized: "Save a JSON payload from the menu bar.", comment: "Empty state description"))
             )
+            .foregroundStyle(Color.vaultTextFaint)
             .frame(maxHeight: .infinity)
         } else {
             List(vm.filteredEntries) { entry in
@@ -87,8 +90,11 @@ private struct SidebarView: View {
                 )
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 2, leading: 8, bottom: 2, trailing: 8))
+                .listRowBackground(Color.vaultBgElev)
             }
             .listStyle(.sidebar)
+            .scrollContentBackground(.hidden)
+            .background(Color.vaultBgElev)
         }
     }
 
@@ -98,6 +104,7 @@ private struct SidebarView: View {
                 Task { await vm.importVault() }
             } label: {
                 Label(String(localized: "Import", comment: "Import button"), systemImage: "arrow.down.circle")
+                    .foregroundStyle(Color.vaultPrimary)
             }
             .buttonStyle(.borderless)
             .controlSize(.small)
@@ -108,12 +115,14 @@ private struct SidebarView: View {
                 Task { await vm.exportVault() }
             } label: {
                 Label(String(localized: "Export", comment: "Export button"), systemImage: "arrow.up.circle")
+                    .foregroundStyle(Color.vaultPrimary)
             }
             .buttonStyle(.borderless)
             .controlSize(.small)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+        .background(Color.vaultBgDeep)
     }
 }
 
@@ -124,84 +133,30 @@ private struct DetailView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            EntryPane(
+            PaneView(
                 entry: vm.selectedEntryA,
                 rawMode: vm.rawModeA,
-                onToggleRaw: { vm.rawModeA.toggle() }
+                onRawModeToggle: { vm.rawModeA.toggle() },
+                onDelete: { Task { if let e = vm.selectedEntryA { await vm.deleteEntry(e) } } },
+                diffResult: vm.compareMode ? vm.diffResult : nil,
+                onDropEntry: { vm.selectEntryA($0) }
             )
             .frame(maxWidth: .infinity)
 
             if vm.compareMode {
-                Divider()
-                EntryPane(
+                Divider().background(Color.vaultBorder)
+                PaneView(
                     entry: vm.selectedEntryB,
                     rawMode: vm.rawModeB,
-                    onToggleRaw: { vm.rawModeB.toggle() }
+                    onRawModeToggle: { vm.rawModeB.toggle() },
+                    onDelete: { Task { if let e = vm.selectedEntryB { await vm.deleteEntry(e) } } },
+                    diffResult: vm.compareMode ? vm.diffResult : nil,
+                    onDropEntry: { vm.selectEntryB($0) }
                 )
                 .frame(maxWidth: .infinity)
                 .transition(.move(edge: .trailing))
             }
         }
         .animation(.spring(duration: 0.25), value: vm.compareMode)
-    }
-}
-
-// MARK: - Entry pane
-
-private struct EntryPane: View {
-    let entry: Entry?
-    let rawMode: Bool
-    let onToggleRaw: () -> Void
-
-    var body: some View {
-        if let entry {
-            VStack(spacing: 0) {
-                paneHeader(entry: entry)
-                Divider()
-                ScrollView {
-                    Text(entry.cleaned)
-                        .font(.system(.body, design: .monospaced))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-                        .padding(16)
-                }
-            }
-        } else {
-            ContentUnavailableView(
-                String(localized: "No Entry Selected", comment: "Empty pane title"),
-                systemImage: "doc.text",
-                description: Text(String(localized: "Select an entry from the sidebar.", comment: "Empty pane description"))
-            )
-        }
-    }
-
-    private func paneHeader(entry: Entry) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry.title)
-                    .font(.headline)
-                    .lineLimit(1)
-                Text(dateLabel(entry.updatedAt))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Spacer()
-
-            Button(rawMode
-                   ? String(localized: "Tree", comment: "Toggle raw/tree button")
-                   : String(localized: "Raw", comment: "Toggle raw/tree button"),
-                   action: onToggleRaw)
-                .buttonStyle(.bordered)
-                .controlSize(.mini)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-    }
-
-    private func dateLabel(_ date: Date) -> String {
-        let f = RelativeDateTimeFormatter()
-        f.unitsStyle = .full
-        return f.localizedString(for: date, relativeTo: .now)
     }
 }
