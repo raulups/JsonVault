@@ -27,10 +27,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Vault window
 
     func openVaultWindow() {
-        // LSUIElement apps need activateIgnoringOtherApps to force the window to front
-        NSRunningApplication.current.activate(options: .activateIgnoringOtherApps)
+        // Dismiss popover first — it sits above regular windows and would obscure the vault
+        menuBarController?.closePopover()
+
         if let window = vaultWindow {
-            window.makeKeyAndOrderFront(nil)
+            bringWindowToFront(window)
             return
         }
         let controller = NSHostingController(rootView: VaultWindow())
@@ -40,8 +41,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.styleMask.insert(.fullSizeContentView)
         window.setContentSize(NSSize(width: 1400, height: 900))
         window.isReleasedWhenClosed = false
+        // Show on whatever Space the user is currently on
+        window.collectionBehavior = [.managed, .participatesInCycle]
         window.center()
-        window.makeKeyAndOrderFront(nil)
         vaultWindow = window
+        bringWindowToFront(window)
+    }
+
+    private func bringWindowToFront(_ window: NSWindow) {
+        // orderFrontRegardless bypasses activation requirements — works for LSUIElement apps
+        // on all macOS versions without relying on the deprecated ignoringOtherApps flag.
+        window.orderFrontRegardless()
+        window.makeKey()
+        NSApp.activate()
     }
 }

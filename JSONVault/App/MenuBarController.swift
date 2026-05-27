@@ -75,7 +75,7 @@ final class MenuBarController {
         popover.contentViewController?.view.window?.makeKey()
     }
 
-    private func closePopover() {
+    func closePopover() {
         popover.performClose(nil)
     }
 
