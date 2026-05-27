@@ -19,6 +19,7 @@ final class PopoverViewModel {
     var status: Status = .waiting
     var cleanedJSON: String = ""
     var parsedValue: JSONValue? = nil
+    var saveConfirmed = false
 
     // Tree state
     var treeRoot: JSONNode? = nil
@@ -147,6 +148,9 @@ final class PopoverViewModel {
         do {
             try await storage?.saveEntry(entry)
             logger.info("Saved entry: \(entry.title)")
+            saveConfirmed = true
+            try? await Task.sleep(for: .milliseconds(1500))
+            saveConfirmed = false
         } catch {
             logger.error("Save failed: \(error)")
         }

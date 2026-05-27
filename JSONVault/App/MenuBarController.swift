@@ -44,7 +44,6 @@ final class MenuBarController {
     }
 
     private func setupEventMonitor() {
-        // Close popover when clicking outside it
         eventMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             guard let self, self.popover.isShown else { return }
             self.closePopover()
@@ -62,7 +61,7 @@ final class MenuBarController {
         }
     }
 
-    private func togglePopover() {
+    func togglePopover() {
         if popover.isShown {
             closePopover()
         } else {
@@ -103,10 +102,27 @@ final class MenuBarController {
     }
 
     @objc private func pasteAndSave() {
-        logger.info("Paste & save (not yet implemented)")
+        guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else { return }
+        let result = JSONCleaner.clean(text)
+        guard result.ok, let any = result.value else {
+            logger.warning("Clipboard does not contain valid JSON")
+            return
+        }
+        let value = JSONValue.from(any: any)
+        let entry = Entry(
+            title: String(localized: "Clipboard", comment: "Auto-title for clipboard save"),
+            cleaned: result.cleaned,
+            rawValue: value
+        )
+        Task {
+            guard let storage = try? VaultStorage() else { return }
+            try? await storage.saveEntry(entry)
+            logger.info("Saved clipboard entry")
+        }
     }
 
     @objc private func openSettings() {
-        logger.info("Open settings (not yet implemented)")
+        NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+        NSApp.activate()
     }
 }

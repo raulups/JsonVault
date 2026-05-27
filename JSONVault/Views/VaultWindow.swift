@@ -31,6 +31,9 @@ struct VaultWindow: View {
                 .help(String(localized: "Toggle compare mode (⌘D)", comment: "Toolbar tooltip"))
                 .keyboardShortcut("d", modifiers: .command)
             }
+            ToolbarItem(placement: .primaryAction) {
+                ThemeSwitch()
+            }
         }
         .task { await vm.loadEntries() }
         .frame(minWidth: 900, minHeight: 600)

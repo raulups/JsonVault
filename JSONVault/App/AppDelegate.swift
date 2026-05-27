@@ -6,12 +6,18 @@ import os.log
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let logger = Logger(subsystem: "com.raul.jsonvault", category: "AppDelegate")
-    private var menuBarController: MenuBarController?
+    var menuBarController: MenuBarController?
     private var vaultWindow: NSWindow?
+    private var hotKeyService: HotKeyService?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         logger.info("JSON Vault launched")
+        ThemeMode.restoreSaved()
         menuBarController = MenuBarController()
+        hotKeyService = HotKeyService()
+        hotKeyService?.onFire = { [weak self] in
+            self?.menuBarController?.togglePopover()
+        }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -23,7 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func openVaultWindow() {
         if let window = vaultWindow {
             window.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
+            NSApp.activate()
             return
         }
         let controller = NSHostingController(rootView: VaultWindow())
@@ -35,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.isReleasedWhenClosed = false
         window.center()
         window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
         vaultWindow = window
     }
 }

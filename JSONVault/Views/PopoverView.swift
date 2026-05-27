@@ -43,6 +43,11 @@ struct PopoverView: View {
                 )
                 .textFieldStyle(.plain)
                 .font(.system(size: 18, weight: .bold))
+
+                Spacer(minLength: 4)
+                ThemeSwitch()
+                    .foregroundStyle(.secondary)
+                    .padding(.trailing, 8)
             }
             .frame(height: 50)
             .background {
@@ -53,7 +58,7 @@ struct PopoverView: View {
                             .strokeBorder(Color.primary.opacity(0.09), lineWidth: 0.5)
                     }
             }
-    
+
             statusIndicator
         }
         .padding(.horizontal, 16)
@@ -249,6 +254,20 @@ struct PopoverView: View {
                 )
                 .font(.system(size: 13))
             }
+            .keyboardShortcut("k", modifiers: .command)
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
+
+            Button {
+                (NSApp.delegate as? AppDelegate)?.openVaultWindow()
+            } label: {
+                Label(
+                    String(localized: "Open Vault", comment: "Bottom bar"),
+                    systemImage: "arrow.up.right.square"
+                )
+                .font(.system(size: 13))
+            }
+            .keyboardShortcut("o", modifiers: [.command, .shift])
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
 
@@ -272,14 +291,18 @@ struct PopoverView: View {
                 Task { await vm.save() }
             } label: {
                 Label(
-                    String(localized: "Save", comment: "Bottom bar"),
-                    systemImage: "checkmark"
+                    vm.saveConfirmed
+                        ? String(localized: "Saved!", comment: "Bottom bar save confirmation")
+                        : String(localized: "Save", comment: "Bottom bar"),
+                    systemImage: vm.saveConfirmed ? "checkmark.circle.fill" : "checkmark"
                 )
                 .font(.system(size: 13, weight: .semibold))
             }
             .keyboardShortcut(.return, modifiers: .command)
             .buttonStyle(.borderedProminent)
             .disabled(vm.cleanedJSON.isEmpty)
+            .tint(vm.saveConfirmed ? .green : .accentColor)
+            .animation(.easeInOut(duration: 0.2), value: vm.saveConfirmed)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 11)

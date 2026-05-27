@@ -43,8 +43,10 @@ struct JSONTreeView: View {
     private var treeToolbar: some View {
         HStack(spacing: 4) {
             Button(String(localized: "Expand All", comment: "Tree toolbar button")) { expandAll() }
+                .keyboardShortcut("e", modifiers: .option)
             Text("·").foregroundStyle(Color.vaultTextFaint)
             Button(String(localized: "Collapse All", comment: "Tree toolbar button")) { expandedPaths.removeAll() }
+                .keyboardShortcut("c", modifiers: .option)
             Spacer()
         }
         .buttonStyle(.plain)
