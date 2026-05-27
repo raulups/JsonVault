@@ -27,9 +27,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // MARK: - Vault window
 
     func openVaultWindow() {
+        // LSUIElement apps need activateIgnoringOtherApps to force the window to front
+        NSRunningApplication.current.activate(options: .activateIgnoringOtherApps)
         if let window = vaultWindow {
             window.makeKeyAndOrderFront(nil)
-            NSApp.activate()
             return
         }
         let controller = NSHostingController(rootView: VaultWindow())
@@ -41,7 +42,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.isReleasedWhenClosed = false
         window.center()
         window.makeKeyAndOrderFront(nil)
-        NSApp.activate()
         vaultWindow = window
     }
 }
