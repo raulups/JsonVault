@@ -2,12 +2,15 @@
 import Foundation
 
 struct JSONNode: Identifiable {
-    let id: UUID
     let key: String?        // nil for root node
     let value: JSONValue
     let path: String        // JSONPath, e.g. "$.foo.bar[0]"
     let depth: Int
     let children: [JSONNode]
+
+    // Stable identity = path. Critical for SwiftUI performance:
+    // using UUID() here causes every rebuild to invalidate every row.
+    var id: String { path }
 
     var isLeaf: Bool {
         switch value {
@@ -50,7 +53,7 @@ enum JSONTreeBuilder {
         default:
             children = []
         }
-        return JSONNode(id: UUID(), key: key, value: value, path: path, depth: depth, children: children)
+        return JSONNode(key: key, value: value, path: path, depth: depth, children: children)
     }
 
     /// Returns paths of all non-leaf nodes (used to start fully expanded).

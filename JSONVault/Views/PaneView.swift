@@ -13,6 +13,7 @@ struct PaneView: View {
 
     @State private var searchQuery = ""
     @State private var showSearch = false
+    @State private var isDropTargeted = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -29,12 +30,20 @@ struct PaneView: View {
             }
         }
         .background(Color.vaultBg)
+        // Drop an Entry (in-app drag from sidebar) — assigns it to this pane
         .dropDestination(for: Entry.self) { items, _ in
             guard let first = items.first else { return false }
             onDropEntry(first)
             return true
+        } isTargeted: { isDropTargeted = $0 }
+        .overlay {
+            if isDropTargeted {
+                RoundedRectangle(cornerRadius: 6)
+                    .strokeBorder(Color.vaultPrimary, lineWidth: 2)
+                    .padding(4)
+                    .allowsHitTesting(false)
+            }
         }
-        .onDrop(of: [UTType.fileURL], isTargeted: nil, perform: handleFileDrop)
     }
 
     // MARK: - Header
@@ -150,7 +159,7 @@ struct PaneView: View {
                 Text(String(localized: "Drop JSON here", comment: "Drop zone label"))
                     .font(.title3)
                     .foregroundStyle(Color.vaultTextFaint)
-                Text(String(localized: "Or select an entry from the sidebar", comment: "Drop zone hint"))
+                Text(String(localized: "Drag an entry from the sidebar, or drop a .json file", comment: "Drop zone hint"))
                     .font(.callout)
                     .foregroundStyle(Color.vaultTextFaint)
             }
@@ -161,6 +170,8 @@ struct PaneView: View {
                 .padding(20)
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // File drop ONLY on the empty zone — avoids conflict with Entry drop above
+        .onDrop(of: [UTType.fileURL], isTargeted: nil, perform: handleFileDrop)
     }
 
     // MARK: - Helpers

@@ -90,10 +90,10 @@ struct PopoverView: View {
 
     private var statusColor: Color {
         switch vm.status {
-        case .waiting:          return Color(nsColor: .tertiaryLabelColor)
-        case .valid:            return Color(nsColor: .systemGreen)
-        case .cleaned:          return Color(nsColor: .systemBlue)
-        case .invalid:          return Color(nsColor: .systemRed)
+        case .waiting:          return Color.vaultTextFaint
+        case .valid:            return Color.vaultGreen
+        case .cleaned:          return Color.vaultCyan
+        case .invalid:          return Color.vaultRed
         }
     }
 
@@ -366,32 +366,32 @@ private struct TreeRowView: View {
     private var valueText: some View {
         switch node.value {
         case .string(let s):
-            Text("\"\(s)\"").foregroundStyle(Color(nsColor: .systemGreen))
+            Text("\"\(s)\"").foregroundStyle(Color.vaultGreen)
         case .integer(let n):
-            Text("\(n)").foregroundStyle(Color(nsColor: .systemBlue))
+            Text("\(n)").foregroundStyle(Color.vaultCyan)
         case .double(let n):
             let s = n.truncatingRemainder(dividingBy: 1) == 0
                 ? String(format: "%.1f", n) : "\(n)"
-            Text(s).foregroundStyle(Color(nsColor: .systemBlue))
+            Text(s).foregroundStyle(Color.vaultCyan)
         case .bool(let b):
-            Text(b ? "true" : "false").foregroundStyle(Color(nsColor: .systemPurple))
+            Text(b ? "true" : "false").foregroundStyle(Color.vaultPurple)
         case .null:
-            Text("null").foregroundStyle(.secondary)
+            Text("null").foregroundStyle(Color.vaultTextFaint)
         case .object(let d):
             if isExpanded {
-                Text("{").foregroundStyle(.tertiary)
+                Text("{").foregroundStyle(Color.vaultTextFaint)
             } else {
-                Text("{ ").foregroundStyle(.tertiary)
-                + Text("\(d.count)").foregroundStyle(Color(nsColor: .systemOrange))
-                + Text(d.count == 1 ? " key }" : " keys }").foregroundStyle(.tertiary)
+                Text("{ ").foregroundStyle(Color.vaultTextFaint)
+                + Text("\(d.count)").foregroundStyle(Color.vaultPrimary)
+                + Text(d.count == 1 ? " key }" : " keys }").foregroundStyle(Color.vaultTextFaint)
             }
         case .array(let a):
             if isExpanded {
-                Text("[").foregroundStyle(.tertiary)
+                Text("[").foregroundStyle(Color.vaultTextFaint)
             } else {
-                Text("[ ").foregroundStyle(.tertiary)
-                + Text("\(a.count)").foregroundStyle(Color(nsColor: .systemOrange))
-                + Text(a.count == 1 ? " item ]" : " items ]").foregroundStyle(.tertiary)
+                Text("[ ").foregroundStyle(Color.vaultTextFaint)
+                + Text("\(a.count)").foregroundStyle(Color.vaultPrimary)
+                + Text(a.count == 1 ? " item ]" : " items ]").foregroundStyle(Color.vaultTextFaint)
             }
         }
     }

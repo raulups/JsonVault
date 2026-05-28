@@ -12,7 +12,7 @@ struct DiffChange: Equatable {
     let newValue: JSONValue?
 }
 
-struct DiffResult {
+struct DiffResult: Equatable {
     let changes: [DiffChange]
     var addedCount:   Int { changes.filter { $0.kind == .added   }.count }
     var removedCount: Int { changes.filter { $0.kind == .removed }.count }

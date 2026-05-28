@@ -1,4 +1,5 @@
-// JSONTreeView — collapsible JSON tree with palette colors, search, diff tints, hover copy path
+// JSONTreeView — collapsible JSON tree. Caches the parsed tree and indexes diffs
+// by path so navigation/hover stay O(1) per row even on large JSON.
 import SwiftUI
 import AppKit
 
@@ -9,18 +10,14 @@ struct JSONTreeView: View {
     let onPathCopy: (String) -> Void
 
     @State private var expandedPaths: Set<String> = []
-    @State private var hoveredPath: String?
-
-    private var roots: [JSONNode] {
-        guard let v = value else { return [] }
-        return [JSONTreeBuilder.build(value: v)]
-    }
+    @State private var cachedRoot: JSONNode?
+    @State private var diffIndex: [String: DiffChange.Kind] = [:]
 
     var body: some View {
         VStack(spacing: 0) {
             treeToolbar
-            Divider().background(Color.vaultBorder)
-            if roots.isEmpty {
+            Divider()
+            if cachedRoot == nil {
                 Text(String(localized: "No JSON to display", comment: "JSONTreeView empty state"))
                     .foregroundStyle(Color.vaultTextFaint)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -29,12 +26,14 @@ struct JSONTreeView: View {
             }
         }
         .background(Color.vaultBg)
-        .onAppear(perform: expandAll)
+        .onAppear {
+            rebuildTree()
+            indexDiff()
+        }
+        .onChange(of: value) { _, _ in rebuildTree() }
+        .onChange(of: diffResult) { _, _ in indexDiff() }
         .onChange(of: searchQuery) { _, q in
             if !q.isEmpty { autoExpandForSearch(q) }
-        }
-        .onChange(of: value) { _, _ in
-            expandAll()
         }
     }
 
@@ -60,16 +59,14 @@ struct JSONTreeView: View {
     private var treeScrollView: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(visibleNodes()) { node in
+                ForEach(visibleNodes) { node in
                     TreeNodeRow(
                         node: node,
                         isExpanded: expandedPaths.contains(node.path),
-                        isHovered: hoveredPath == node.path,
                         searchQuery: searchQuery,
-                        diffKind: diffResult?.changes.first { $0.path == node.path }?.kind,
+                        diffKind: diffIndex[node.path],
                         onToggle: { toggleExpand(node) },
-                        onCopyPath: { onPathCopy(node.path) },
-                        onHover: { hovered in hoveredPath = hovered ? node.path : nil }
+                        onCopyPath: { onPathCopy(node.path) }
                     )
                 }
             }
@@ -77,10 +74,35 @@ struct JSONTreeView: View {
         }
     }
 
-    // MARK: - Helpers
+    // MARK: - Derived state
 
-    private func visibleNodes() -> [JSONNode] {
-        JSONTreeBuilder.visibleNodes(roots: roots, expanded: expandedPaths)
+    private var visibleNodes: [JSONNode] {
+        guard let root = cachedRoot else { return [] }
+        return JSONTreeBuilder.visibleNodes(roots: [root], expanded: expandedPaths)
+    }
+
+    // MARK: - Mutations
+
+    private func rebuildTree() {
+        guard let v = value else {
+            cachedRoot = nil
+            expandedPaths = []
+            return
+        }
+        let root = JSONTreeBuilder.build(value: v)
+        cachedRoot = root
+        expandedPaths = JSONTreeBuilder.allContainerPaths(root)
+    }
+
+    private func indexDiff() {
+        guard let result = diffResult else {
+            diffIndex = [:]
+            return
+        }
+        var idx: [String: DiffChange.Kind] = [:]
+        idx.reserveCapacity(result.changes.count)
+        for c in result.changes { idx[c.path] = c.kind }
+        diffIndex = idx
     }
 
     private func toggleExpand(_ node: JSONNode) {
@@ -92,12 +114,12 @@ struct JSONTreeView: View {
     }
 
     private func expandAll() {
-        expandedPaths = roots.reduce(into: Set()) {
-            $0.formUnion(JSONTreeBuilder.allContainerPaths($1))
-        }
+        guard let root = cachedRoot else { return }
+        expandedPaths = JSONTreeBuilder.allContainerPaths(root)
     }
 
     private func autoExpandForSearch(_ query: String) {
+        guard let root = cachedRoot else { return }
         let lower = query.lowercased()
         var toExpand = Set<String>()
 
@@ -117,22 +139,22 @@ struct JSONTreeView: View {
             }
         }
 
-        roots.forEach { visit($0, ancestors: []) }
+        visit(root, ancestors: [])
         expandedPaths.formUnion(toExpand)
     }
 }
 
-// MARK: - Tree node row
+// MARK: - Tree node row (per-row hover state — does NOT re-render the whole tree)
 
 private struct TreeNodeRow: View {
     let node: JSONNode
     let isExpanded: Bool
-    let isHovered: Bool
     let searchQuery: String
     let diffKind: DiffChange.Kind?
     let onToggle: () -> Void
     let onCopyPath: () -> Void
-    let onHover: (Bool) -> Void
+
+    @State private var isHovered = false
 
     var body: some View {
         HStack(spacing: 4) {
@@ -148,7 +170,8 @@ private struct TreeNodeRow: View {
         .padding(.horizontal, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(rowBackgroundColor)
-        .onHover(perform: onHover)
+        .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
     }
 
     // MARK: Row parts
@@ -164,9 +187,11 @@ private struct TreeNodeRow: View {
         Group {
             if !node.isLeaf {
                 Button(action: onToggle) {
-                    Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                    Image(systemName: "chevron.right")
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(Color.vaultTextDim)
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .animation(.spring(duration: 0.18), value: isExpanded)
                         .frame(width: 12, height: 12)
                 }
                 .buttonStyle(.plain)
@@ -180,7 +205,7 @@ private struct TreeNodeRow: View {
     private var keyLabel: some View {
         if let key = node.key {
             Text(key)
-                .foregroundStyle(Color.vaultGreen)
+                .foregroundStyle(Color.vaultText)
             Text(": ")
                 .foregroundStyle(Color.vaultTextFaint)
         }
@@ -192,17 +217,17 @@ private struct TreeNodeRow: View {
         case .null:
             Text("null").foregroundStyle(Color.vaultTextFaint)
         case .bool(let b):
-            Text(b ? "true" : "false").foregroundStyle(Color.vaultCyan)
+            Text(b ? "true" : "false").foregroundStyle(Color.vaultPurple)
         case .integer(let n):
-            Text("\(n)").foregroundStyle(Color.vaultPurple)
+            Text("\(n)").foregroundStyle(Color.vaultCyan)
         case .double(let d):
-            Text(d.formatted()).foregroundStyle(Color.vaultPurple)
+            Text(d.formatted()).foregroundStyle(Color.vaultCyan)
         case .string(let s):
             stringValueLabel(s)
         case .array(let a):
-            Text(a.isEmpty ? "[]" : "[\(a.count)]").foregroundStyle(Color.vaultPrimary)
+            Text(a.isEmpty ? "[]" : "[\(a.count)]").foregroundStyle(Color.vaultTextDim)
         case .object(let o):
-            Text(o.isEmpty ? "{}" : "{\(o.count)}").foregroundStyle(Color.vaultPrimary)
+            Text(o.isEmpty ? "{}" : "{\(o.count)}").foregroundStyle(Color.vaultTextDim)
         }
     }
 
@@ -218,7 +243,7 @@ private struct TreeNodeRow: View {
             }
             .buttonStyle(.plain)
         } else {
-            Text("\"\(s)\"").foregroundStyle(Color.vaultRed)
+            Text("\"\(s)\"").foregroundStyle(Color.vaultGreen)
         }
     }
 
@@ -239,13 +264,13 @@ private struct TreeNodeRow: View {
     private var rowBackgroundColor: Color {
         if let kind = diffKind {
             switch kind {
-            case .added:   return Color.vaultGreen.opacity(0.12)
-            case .removed: return Color.vaultRed.opacity(0.12)
-            case .changed: return Color.vaultPrimary.opacity(0.12)
+            case .added:   return Color.vaultGreen.opacity(0.18)
+            case .removed: return Color.vaultRed.opacity(0.18)
+            case .changed: return Color.vaultPrimary.opacity(0.18)
             }
         }
         if isMatchingSearch { return Color.vaultPrimary.opacity(0.25) }
-        if isHovered { return Color.vaultBgCard }
+        if isHovered { return Color.primary.opacity(0.06) }
         return Color.clear
     }
 

@@ -53,7 +53,6 @@ private struct SidebarView: View {
             Divider()
             importExportBar
         }
-        .background(Color.vaultBgElev)
     }
 
     private var searchBar: some View {
@@ -67,7 +66,6 @@ private struct SidebarView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(Color.vaultBgDeep)
     }
 
     @ViewBuilder
@@ -95,11 +93,8 @@ private struct SidebarView: View {
                 )
                 .listRowSeparator(.hidden)
                 .listRowInsets(EdgeInsets(top: 2, leading: 8, bottom: 2, trailing: 8))
-                .listRowBackground(Color.vaultBgElev)
             }
             .listStyle(.sidebar)
-            .scrollContentBackground(.hidden)
-            .background(Color.vaultBgElev)
         }
     }
 
@@ -127,7 +122,6 @@ private struct SidebarView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(Color.vaultBgDeep)
     }
 }
 

@@ -68,9 +68,9 @@ struct EntryRowView: View {
     @ViewBuilder
     private var selectionIndicator: some View {
         if isSelectedB {
-            Circle().fill(Color.orange).frame(width: 8, height: 8)
+            Circle().fill(Color.vaultPink).frame(width: 8, height: 8)
         } else if isSelectedA {
-            Circle().fill(Color.accentColor).frame(width: 8, height: 8)
+            Circle().fill(Color.vaultPrimary).frame(width: 8, height: 8)
         }
     }
 
