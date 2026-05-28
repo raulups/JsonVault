@@ -1,7 +1,7 @@
 // JSONNode — tree node for the collapsible JSON tree view
 import Foundation
 
-struct JSONNode: Identifiable {
+struct JSONNode: Identifiable, Sendable {
     let key: String?        // nil for root node
     let value: JSONValue
     let path: String        // JSONPath, e.g. "$.foo.bar[0]"

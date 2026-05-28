@@ -1,5 +1,6 @@
-// VaultWindow — Step H redesign. Custom warm-dark titlebar, VS Code-style sidebar,
-// two warm panes, floating DiffBar. All colors via Color+Palette.
+// VaultWindow — Step I. Adds sidebar toggle in titlebar (left), dual-zone
+// pane drops for auto-compare, and routes cached trees from VaultViewModel
+// into PaneView.
 import SwiftUI
 import AppKit
 
@@ -10,14 +11,26 @@ extension Notification.Name {
 
 struct VaultWindow: View {
     @State private var vm = VaultViewModel()
+    @State private var sidebarVisible: Bool = {
+        if let stored = UserDefaults.standard.object(forKey: Self.sidebarKey) as? Bool {
+            return stored
+        }
+        return true
+    }()
+
+    private static let sidebarKey = "jsonvault.sidebarVisible"
 
     var body: some View {
         VStack(spacing: 0) {
             customTitlebar
             HStack(spacing: 0) {
-                SidebarView(vm: vm)
-                    .frame(width: 280)
-                Rectangle().fill(Color.vaultBorder).frame(width: 1)
+                if sidebarVisible {
+                    SidebarView(vm: vm)
+                        .frame(width: 280)
+                        .transition(.move(edge: .leading).combined(with: .opacity))
+                    Rectangle().fill(Color.vaultBorder).frame(width: 1)
+                        .transition(.opacity)
+                }
                 DetailView(vm: vm)
                     .frame(maxWidth: .infinity)
             }
@@ -33,6 +46,7 @@ struct VaultWindow: View {
             }
         }
         .animation(.spring(duration: 0.25), value: vm.compareMode)
+        .animation(.spring(duration: 0.3), value: sidebarVisible)
         .task { await vm.loadEntries() }
         .frame(minWidth: 900, minHeight: 600)
     }
@@ -41,6 +55,14 @@ struct VaultWindow: View {
 
     private var customTitlebar: some View {
         HStack(spacing: 10) {
+            TitlebarIconButton(
+                systemName: sidebarVisible ? "sidebar.left" : "sidebar.left.and.right",
+                tooltip: String(localized: "Toggle sidebar (⌘⇧L)", comment: "Titlebar tooltip"),
+                isActive: false,
+                action: toggleSidebar
+            )
+            .keyboardShortcut("l", modifiers: [.command, .shift])
+
             Image(systemName: "curlybraces")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Color.vaultPrimary)
@@ -82,6 +104,13 @@ struct VaultWindow: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.vaultBorder).frame(height: 1)
         }
+    }
+
+    private func toggleSidebar() {
+        withAnimation(.spring(duration: 0.3)) {
+            sidebarVisible.toggle()
+        }
+        UserDefaults.standard.set(sidebarVisible, forKey: Self.sidebarKey)
     }
 }
 
@@ -249,11 +278,15 @@ private struct DetailView: View {
         HStack(spacing: 0) {
             PaneView(
                 entry: vm.selectedEntryA,
+                cachedTree: vm.cachedTreeA,
+                isParsing: vm.isParsingA,
                 rawMode: vm.rawModeA,
                 onRawModeToggle: { vm.rawModeA.toggle() },
                 onDelete: { Task { if let e = vm.selectedEntryA { await vm.deleteEntry(e) } } },
+                onClose: { vm.closePaneA() },
                 diffResult: vm.compareMode ? vm.diffResult : nil,
-                onDropEntry: { vm.selectEntryA($0) }
+                onDropEntry: { vm.selectEntryA($0) },
+                onDropEntryToCompare: vm.compareMode ? nil : { vm.selectEntryB($0) }
             )
             .frame(maxWidth: .infinity)
 
@@ -261,11 +294,15 @@ private struct DetailView: View {
                 Rectangle().fill(Color.vaultBorder).frame(width: 1)
                 PaneView(
                     entry: vm.selectedEntryB,
+                    cachedTree: vm.cachedTreeB,
+                    isParsing: vm.isParsingB,
                     rawMode: vm.rawModeB,
                     onRawModeToggle: { vm.rawModeB.toggle() },
                     onDelete: { Task { if let e = vm.selectedEntryB { await vm.deleteEntry(e) } } },
+                    onClose: { vm.closePaneB() },
                     diffResult: vm.compareMode ? vm.diffResult : nil,
-                    onDropEntry: { vm.selectEntryB($0) }
+                    onDropEntry: { vm.selectEntryB($0) },
+                    onDropEntryToCompare: nil
                 )
                 .frame(maxWidth: .infinity)
                 .transition(.move(edge: .trailing))

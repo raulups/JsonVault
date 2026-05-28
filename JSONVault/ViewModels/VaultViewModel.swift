@@ -23,11 +23,20 @@ final class VaultViewModel {
     var rawModeB: Bool = false
     private(set) var diffResult: DiffResult?
 
+    // Cached JSON trees — built off the main actor so selection feels instant
+    // even for huge payloads.
+    private(set) var cachedTreeA: JSONNode?
+    private(set) var cachedTreeB: JSONNode?
+    private(set) var isParsingA: Bool = false
+    private(set) var isParsingB: Bool = false
+
     // MARK: - Private
 
     private let logger = Logger(subsystem: "com.raul.jsonvault", category: "VaultViewModel")
     private let storage: VaultStorage?
     private let sessionKey = "jsonvault.session.v1"
+    private var parseTaskA: Task<Void, Never>?
+    private var parseTaskB: Task<Void, Never>?
 
     // MARK: - Init
 
@@ -57,6 +66,7 @@ final class VaultViewModel {
         selectedEntryA = entry
         recomputeDiff()
         persistSession()
+        scheduleParseA(for: entry)
     }
 
     func selectEntryB(_ entry: Entry) {
@@ -64,15 +74,78 @@ final class VaultViewModel {
         compareMode = true
         recomputeDiff()
         persistSession()
+        scheduleParseB(for: entry)
     }
 
     func toggleCompare() {
         compareMode.toggle()
         if !compareMode {
             selectedEntryB = nil
+            cachedTreeB = nil
+            isParsingB = false
+            parseTaskB?.cancel()
             diffResult = nil
         }
         persistSession()
+    }
+
+    // MARK: - Pane close (clear without deleting the entry)
+
+    func closePaneA() {
+        selectedEntryA = nil
+        cachedTreeA = nil
+        isParsingA = false
+        parseTaskA?.cancel()
+        diffResult = nil
+        persistSession()
+    }
+
+    func closePaneB() {
+        selectedEntryB = nil
+        cachedTreeB = nil
+        isParsingB = false
+        parseTaskB?.cancel()
+        compareMode = false
+        diffResult = nil
+        persistSession()
+    }
+
+    // MARK: - Async tree parsing
+
+    private func scheduleParseA(for entry: Entry) {
+        parseTaskA?.cancel()
+        cachedTreeA = nil
+        isParsingA = true
+        let entryID = entry.id
+        let value = entry.rawValue
+        parseTaskA = Task { [weak self] in
+            let root = await Task.detached(priority: .userInitiated) {
+                JSONTreeBuilder.build(value: value)
+            }.value
+            guard let self, !Task.isCancelled else { return }
+            if self.selectedEntryA?.id == entryID {
+                self.cachedTreeA = root
+                self.isParsingA = false
+            }
+        }
+    }
+
+    private func scheduleParseB(for entry: Entry) {
+        parseTaskB?.cancel()
+        cachedTreeB = nil
+        isParsingB = true
+        let entryID = entry.id
+        let value = entry.rawValue
+        parseTaskB = Task { [weak self] in
+            let root = await Task.detached(priority: .userInitiated) {
+                JSONTreeBuilder.build(value: value)
+            }.value
+            guard let self, !Task.isCancelled else { return }
+            if self.selectedEntryB?.id == entryID {
+                self.cachedTreeB = root
+                self.isParsingB = false
+            }
+        }
     }
 
     // MARK: - CRUD
@@ -81,8 +154,18 @@ final class VaultViewModel {
         do {
             try await storage?.deleteEntry(id: entry.id)
             entries.removeAll { $0.id == entry.id }
-            if selectedEntryA?.id == entry.id { selectedEntryA = nil }
-            if selectedEntryB?.id == entry.id { selectedEntryB = nil }
+            if selectedEntryA?.id == entry.id {
+                selectedEntryA = nil
+                cachedTreeA = nil
+                isParsingA = false
+                parseTaskA?.cancel()
+            }
+            if selectedEntryB?.id == entry.id {
+                selectedEntryB = nil
+                cachedTreeB = nil
+                isParsingB = false
+                parseTaskB?.cancel()
+            }
             updateFiltered()
             recomputeDiff()
             persistSession()
@@ -198,11 +281,15 @@ final class VaultViewModel {
 
     private func restoreSession() {
         guard let dict = UserDefaults.standard.dictionary(forKey: sessionKey) as? [String: String] else { return }
-        if let idStr = dict["a"], let id = UUID(uuidString: idStr) {
-            selectedEntryA = entries.first { $0.id == id }
+        if let idStr = dict["a"], let id = UUID(uuidString: idStr),
+           let entry = entries.first(where: { $0.id == id }) {
+            selectedEntryA = entry
+            scheduleParseA(for: entry)
         }
-        if let idStr = dict["b"], let id = UUID(uuidString: idStr) {
-            selectedEntryB = entries.first { $0.id == id }
+        if let idStr = dict["b"], let id = UUID(uuidString: idStr),
+           let entry = entries.first(where: { $0.id == id }) {
+            selectedEntryB = entry
+            scheduleParseB(for: entry)
         }
         compareMode = dict["compare"] == "1"
         recomputeDiff()

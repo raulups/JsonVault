@@ -1,22 +1,28 @@
-// PaneView — Step H. Warm-dark content pane with custom header, search,
-// JSON tree, drop target outline, and skeleton loader on entry switch.
+// PaneView — Step I. Receives a pre-built JSONNode tree from VaultViewModel so
+// selection feels instant on large payloads. Supports a Close X (clears the
+// pane), Delete (removes the entry), and dual-zone drop (right 35% → compare).
 import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 
 struct PaneView: View {
     let entry: Entry?
+    let cachedTree: JSONNode?
+    let isParsing: Bool
     let rawMode: Bool
     let onRawModeToggle: () -> Void
     let onDelete: () -> Void
+    let onClose: () -> Void
     let diffResult: DiffResult?
     let onDropEntry: (Entry) -> Void
+    /// When set, drops on the right ~35% of the pane go here instead (used to
+    /// enable compare mode by dragging onto the right half of pane A).
+    let onDropEntryToCompare: ((Entry) -> Void)?
 
     @State private var searchQuery = ""
     @State private var showSearch = false
     @State private var isDropTargeted = false
-    @State private var lastEntryID: Entry.ID?
-    @State private var entryIsLoading = false
+    @State private var paneWidth: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 0) {
@@ -32,10 +38,17 @@ struct PaneView: View {
             }
         }
         .background(Color.vaultBg)
+        .background(
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear { paneWidth = geo.size.width }
+                    .onChange(of: geo.size.width) { _, w in paneWidth = w }
+            }
+        )
         .overlay {
             if isDropTargeted {
                 RoundedRectangle(cornerRadius: 4)
-                    .fill(Color.vaultPrimary.opacity(0.06))
+                    .fill(Color.vaultPrimary.opacity(0.08))
                     .overlay(
                         RoundedRectangle(cornerRadius: 4)
                             .strokeBorder(Color.vaultPrimary, lineWidth: 2)
@@ -44,24 +57,15 @@ struct PaneView: View {
                     .allowsHitTesting(false)
             }
         }
-        .dropDestination(for: Entry.self) { items, _ in
+        .dropDestination(for: Entry.self) { items, location in
             guard let first = items.first else { return false }
-            onDropEntry(first)
+            if let onDropEntryToCompare, paneWidth > 0, location.x > paneWidth * 0.65 {
+                onDropEntryToCompare(first)
+            } else {
+                onDropEntry(first)
+            }
             return true
         } isTargeted: { isDropTargeted = $0 }
-        .onChange(of: entry?.id) { _, newID in
-            guard newID != lastEntryID else { return }
-            lastEntryID = newID
-            triggerLoadingShimmer()
-        }
-    }
-
-    private func triggerLoadingShimmer() {
-        entryIsLoading = true
-        Task {
-            try? await Task.sleep(for: .milliseconds(220))
-            entryIsLoading = false
-        }
     }
 
     // MARK: - Header (48px)
@@ -96,6 +100,8 @@ struct PaneView: View {
             ToggleRawButton(rawMode: rawMode, action: onRawModeToggle)
 
             DeletePaneButton(action: onDelete)
+
+            ClosePaneButton(action: onClose)
         }
         .padding(.horizontal, 14)
         .frame(height: 48)
@@ -138,7 +144,7 @@ struct PaneView: View {
 
     @ViewBuilder
     private func contentArea(entry: Entry) -> some View {
-        if entryIsLoading {
+        if isParsing {
             TreeSkeletonStack()
                 .background(Color.vaultBg)
         } else if rawMode {
@@ -153,7 +159,7 @@ struct PaneView: View {
             .background(Color.vaultBg)
         } else {
             JSONTreeView(
-                value: entry.rawValue,
+                root: cachedTree,
                 diffResult: diffResult,
                 searchQuery: searchQuery,
                 onPathCopy: { path in
@@ -309,5 +315,26 @@ private struct DeletePaneButton: View {
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
         .help(String(localized: "Delete entry", comment: "Pane delete tooltip"))
+    }
+}
+
+private struct ClosePaneButton: View {
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(hovered ? Color.vaultText : Color.vaultTextFaint)
+                .frame(width: 24, height: 24)
+                .background(
+                    hovered ? Color.vaultBgCard : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 4)
+                )
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .help(String(localized: "Close pane", comment: "Pane close tooltip"))
     }
 }

@@ -6,18 +6,19 @@ import SwiftUI
 import AppKit
 
 struct JSONTreeView: View {
-    let value: JSONValue?
+    /// Pre-built tree, owned by VaultViewModel / PopoverViewModel. JSONTreeView
+    /// just renders — the heavy `JSONTreeBuilder.build` already ran off-actor.
+    let root: JSONNode?
     let diffResult: DiffResult?
     let searchQuery: String
     let onPathCopy: (String) -> Void
 
     @State private var expandedPaths: Set<String> = []
-    @State private var cachedRoot: JSONNode?
     @State private var diffIndex: [String: DiffChange.Kind] = [:]
 
     var body: some View {
         VStack(spacing: 0) {
-            if cachedRoot == nil {
+            if root == nil {
                 emptyState
             } else {
                 treeScrollView
@@ -25,10 +26,10 @@ struct JSONTreeView: View {
         }
         .background(Color.vaultBg)
         .onAppear {
-            rebuildTree()
+            resetExpansion()
             indexDiff()
         }
-        .onChange(of: value) { _, _ in rebuildTree() }
+        .onChange(of: root?.path) { _, _ in resetExpansion() }
         .onChange(of: diffResult) { _, _ in indexDiff() }
         .onChange(of: searchQuery) { _, q in
             if !q.isEmpty { autoExpandForSearch(q) }
@@ -69,20 +70,17 @@ struct JSONTreeView: View {
     // MARK: - Derived state
 
     private var visibleNodes: [JSONNode] {
-        guard let root = cachedRoot else { return [] }
+        guard let root else { return [] }
         return JSONTreeBuilder.visibleNodes(roots: [root], expanded: expandedPaths)
     }
 
     // MARK: - Mutations
 
-    private func rebuildTree() {
-        guard let v = value else {
-            cachedRoot = nil
+    private func resetExpansion() {
+        guard let root else {
             expandedPaths = []
             return
         }
-        let root = JSONTreeBuilder.build(value: v)
-        cachedRoot = root
         expandedPaths = JSONTreeBuilder.allContainerPaths(root)
     }
 
@@ -106,12 +104,12 @@ struct JSONTreeView: View {
     }
 
     private func expandAll() {
-        guard let root = cachedRoot else { return }
+        guard let root else { return }
         expandedPaths = JSONTreeBuilder.allContainerPaths(root)
     }
 
     private func autoExpandForSearch(_ query: String) {
-        guard let root = cachedRoot else { return }
+        guard let root else { return }
         let lower = query.lowercased()
         var toExpand = Set<String>()
 
