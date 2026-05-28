@@ -70,7 +70,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         window.contentViewController = controller
         window.title = String(localized: "JSON Vault", comment: "Vault window title")
+        // Hide native titlebar so the custom warm-dark one in VaultWindow takes over
         window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.isMovableByWindowBackground = true
+        window.backgroundColor = .vaultBg
         window.isReleasedWhenClosed = false
         window.center()
 

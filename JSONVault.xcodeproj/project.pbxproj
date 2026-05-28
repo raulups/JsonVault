@@ -32,6 +32,7 @@
 		AF0000000000000000000018 /* PaneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000018 /* PaneView.swift */; };
 		AF0000000000000000000019 /* HotKeyService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000019 /* HotKeyService.swift */; };
 		AF000000000000000000001A /* ThemeSwitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE000000000000000000001A /* ThemeSwitch.swift */; };
+		AF000000000000000000001B /* SkeletonRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE000000000000000000001B /* SkeletonRow.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -72,6 +73,7 @@
 		AE0000000000000000000018 /* PaneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaneView.swift; sourceTree = "<group>"; };
 		AE0000000000000000000019 /* HotKeyService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotKeyService.swift; sourceTree = "<group>"; };
 		AE000000000000000000001A /* ThemeSwitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeSwitch.swift; sourceTree = "<group>"; };
+		AE000000000000000000001B /* SkeletonRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkeletonRow.swift; sourceTree = "<group>"; };
 		AE0000000000000000000010 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -170,6 +172,7 @@
 				AE0000000000000000000017 /* JSONTreeView.swift */,
 				AE0000000000000000000018 /* PaneView.swift */,
 				AE000000000000000000001A /* ThemeSwitch.swift */,
+				AE000000000000000000001B /* SkeletonRow.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -304,6 +307,7 @@
 				AF0000000000000000000018 /* PaneView.swift in Sources */,
 				AF0000000000000000000019 /* HotKeyService.swift in Sources */,
 				AF000000000000000000001A /* ThemeSwitch.swift in Sources */,
+				AF000000000000000000001B /* SkeletonRow.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -21,9 +21,17 @@ final class PopoverViewModel {
     var parsedValue: JSONValue? = nil
     var saveConfirmed = false
 
+    // True while the 180ms debounce timer is in flight — drives the preview
+    // skeleton loader.
+    var isCleaning: Bool = false
+
     // Tree state
     var treeRoot: JSONNode? = nil
     var expandedPaths: Set<String> = []
+
+    /// Kept across invalid edits so the preview can fall back to the last
+    /// valid parse (rendered at opacity 0.5 with a "Last valid" badge).
+    var lastValidTreeRoot: JSONNode? = nil
 
     var visibleTreeNodes: [JSONNode] {
         guard let root = treeRoot else { return [] }
@@ -44,13 +52,17 @@ final class PopoverViewModel {
             cleanedJSON = ""
             parsedValue = nil
             treeRoot = nil
+            lastValidTreeRoot = nil
             expandedPaths = []
+            isCleaning = false
             return
         }
-        debounceTask = Task {
+        isCleaning = true
+        debounceTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(180))
-            guard !Task.isCancelled else { return }
-            runClean()
+            guard !Task.isCancelled, let self else { return }
+            self.runClean()
+            self.isCleaning = false
         }
     }
 
@@ -96,6 +108,7 @@ final class PopoverViewModel {
     private func buildTree(from value: JSONValue) {
         let root = JSONTreeBuilder.build(value: value)
         treeRoot = root
+        lastValidTreeRoot = root
         expandedPaths = JSONTreeBuilder.allContainerPaths(root)
     }
 
@@ -127,8 +140,10 @@ final class PopoverViewModel {
         cleanedJSON = ""
         parsedValue = nil
         treeRoot = nil
+        lastValidTreeRoot = nil
         expandedPaths = []
         status = .waiting
+        isCleaning = false
     }
 
     func copyClean() {

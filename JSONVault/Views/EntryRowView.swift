@@ -1,4 +1,5 @@
-// EntryRowView — sidebar row: star, title, size badge, relative date; tap/double-tap/drag/context menu
+// EntryRowView — Step H. Warm-dark sidebar row with hover/selected states,
+// 3px left border on selection, mustard star, .vaultText title.
 import SwiftUI
 import AppKit
 
@@ -13,65 +14,108 @@ struct EntryRowView: View {
     let onDuplicate: () -> Void
     let onDelete: () -> Void
 
+    @State private var hovered = false
+
     var body: some View {
-        HStack(spacing: 6) {
-            Button(action: onToggleStar) {
-                Image(systemName: entry.starred ? "star.fill" : "star")
-                    .foregroundStyle(entry.starred ? .yellow : .secondary)
-                    .font(.caption)
-            }
-            .buttonStyle(.plain)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry.title)
-                    .font(.body)
-                    .lineLimit(1)
-                    .foregroundStyle(isSelectedA || isSelectedB ? .primary : .primary)
-
-                HStack(spacing: 6) {
-                    Text(sizeLabel)
-                        .font(.caption2)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(.secondary.opacity(0.15), in: Capsule())
-                    Text(relativeDate)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+        HStack(spacing: 0) {
+            leftSelectionBar
+            HStack(spacing: 8) {
+                Button(action: onToggleStar) {
+                    Image(systemName: entry.starred ? "star.fill" : "star")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(entry.starred ? Color.vaultPrimary : Color.vaultTextFaint)
                 }
+                .buttonStyle(.plain)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(entry.title)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Color.vaultText)
+                        .lineLimit(1)
+                    HStack(spacing: 6) {
+                        Text(sizeLabel)
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundStyle(Color.vaultTextFaint)
+                        Text("·").foregroundStyle(Color.vaultTextFaint).font(.system(size: 10))
+                        Text(relativeDate)
+                            .font(.system(size: 10))
+                            .foregroundStyle(Color.vaultTextFaint)
+                    }
+                }
+
+                Spacer(minLength: 4)
+
+                selectionIndicator
             }
-
-            Spacer()
-
-            selectionIndicator
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
         }
+        .background(rowBackground)
+        .overlay(
+            RoundedRectangle(cornerRadius: 5)
+                .strokeBorder(
+                    hovered && !isSelectedA && !isSelectedB
+                    ? Color.vaultPrimary.opacity(0.20)
+                    : Color.clear,
+                    lineWidth: 1
+                )
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 5))
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { onSelectB() }
         .onTapGesture(count: 1) { onSelectA() }
+        .onHover { hovered = $0 }
         .draggable(entry)
-        .contextMenu {
-            Button(String(localized: "Open", comment: "Context menu")) { onSelectA() }
-            Button(String(localized: "Open in Compare", comment: "Context menu")) { onSelectB() }
-            Divider()
-            Button(String(localized: "Rename…", comment: "Context menu")) { showRenameAlert() }
-            Button(entry.starred
-                   ? String(localized: "Unstar", comment: "Context menu")
-                   : String(localized: "Star", comment: "Context menu")) { onToggleStar() }
-            Button(String(localized: "Duplicate", comment: "Context menu")) { onDuplicate() }
-            Divider()
-            Button(String(localized: "Delete", comment: "Context menu"), role: .destructive) { onDelete() }
-        }
-        .padding(.vertical, 2)
+        .contextMenu { contextMenuItems }
     }
 
-    // MARK: - Sub-views
+    // MARK: - Visuals
+
+    @ViewBuilder
+    private var leftSelectionBar: some View {
+        if isSelectedA {
+            Rectangle().fill(Color.vaultPrimary).frame(width: 3)
+        } else if isSelectedB {
+            Rectangle().fill(Color.vaultPrimaryLo).frame(width: 1)
+        } else {
+            Color.clear.frame(width: 3)
+        }
+    }
+
+    @ViewBuilder
+    private var rowBackground: some View {
+        if isSelectedA {
+            Color.vaultPrimary.opacity(0.08)
+        } else if isSelectedB {
+            Color.vaultPrimaryLo.opacity(0.06)
+        } else if hovered {
+            Color.vaultBgElev
+        } else {
+            Color.clear
+        }
+    }
 
     @ViewBuilder
     private var selectionIndicator: some View {
         if isSelectedB {
-            Circle().fill(Color.vaultPink).frame(width: 8, height: 8)
+            Circle().fill(Color.vaultPrimaryLo).frame(width: 6, height: 6)
         } else if isSelectedA {
-            Circle().fill(Color.vaultPrimary).frame(width: 8, height: 8)
+            Circle().fill(Color.vaultPrimary).frame(width: 6, height: 6)
         }
+    }
+
+    @ViewBuilder
+    private var contextMenuItems: some View {
+        Button(String(localized: "Open", comment: "Context menu")) { onSelectA() }
+        Button(String(localized: "Open in Compare", comment: "Context menu")) { onSelectB() }
+        Divider()
+        Button(String(localized: "Rename…", comment: "Context menu")) { showRenameAlert() }
+        Button(entry.starred
+               ? String(localized: "Unstar", comment: "Context menu")
+               : String(localized: "Star", comment: "Context menu")) { onToggleStar() }
+        Button(String(localized: "Duplicate", comment: "Context menu")) { onDuplicate() }
+        Divider()
+        Button(String(localized: "Delete", comment: "Context menu"), role: .destructive) { onDelete() }
     }
 
     // MARK: - Helpers

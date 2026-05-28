@@ -1,4 +1,5 @@
-// PaneView — content pane: header, search, JSON tree or raw text, drop zone
+// PaneView — Step H. Warm-dark content pane with custom header, search,
+// JSON tree, drop target outline, and skeleton loader on entry switch.
 import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
@@ -14,15 +15,16 @@ struct PaneView: View {
     @State private var searchQuery = ""
     @State private var showSearch = false
     @State private var isDropTargeted = false
+    @State private var lastEntryID: Entry.ID?
+    @State private var entryIsLoading = false
 
     var body: some View {
         VStack(spacing: 0) {
             if let entry {
                 paneHeader(entry: entry)
-                Divider().background(Color.vaultBorder)
                 if showSearch {
                     searchBar
-                    Divider().background(Color.vaultBorder)
+                    Rectangle().fill(Color.vaultBorder).frame(height: 1)
                 }
                 contentArea(entry: entry)
             } else {
@@ -30,93 +32,105 @@ struct PaneView: View {
             }
         }
         .background(Color.vaultBg)
-        // Drop an Entry (in-app drag from sidebar) — assigns it to this pane
+        .overlay {
+            if isDropTargeted {
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(Color.vaultPrimary.opacity(0.06))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 4)
+                            .strokeBorder(Color.vaultPrimary, lineWidth: 2)
+                    )
+                    .padding(6)
+                    .allowsHitTesting(false)
+            }
+        }
         .dropDestination(for: Entry.self) { items, _ in
             guard let first = items.first else { return false }
             onDropEntry(first)
             return true
         } isTargeted: { isDropTargeted = $0 }
-        .overlay {
-            if isDropTargeted {
-                RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(Color.vaultPrimary, lineWidth: 2)
-                    .padding(4)
-                    .allowsHitTesting(false)
-            }
+        .onChange(of: entry?.id) { _, newID in
+            guard newID != lastEntryID else { return }
+            lastEntryID = newID
+            triggerLoadingShimmer()
         }
     }
 
-    // MARK: - Header
+    private func triggerLoadingShimmer() {
+        entryIsLoading = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(220))
+            entryIsLoading = false
+        }
+    }
+
+    // MARK: - Header (48px)
 
     private func paneHeader(entry: Entry) -> some View {
         HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(entry.title)
-                    .font(.headline)
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Color.vaultText)
                     .lineLimit(1)
                 HStack(spacing: 6) {
-                    Text(sizeLabel(entry.size))
-                        .font(.caption2)
-                        .padding(.horizontal, 5).padding(.vertical, 1)
-                        .background(Color.vaultBgCard)
-                        .foregroundStyle(Color.vaultTextDim)
-                        .clipShape(Capsule())
+                    metaBadge(text: sizeLabel(entry.size))
                     Text(relativeDate(entry.updatedAt))
-                        .font(.caption2)
+                        .font(.system(size: 10))
                         .foregroundStyle(Color.vaultTextFaint)
                 }
             }
 
             Spacer()
 
-            Button {
+            PaneHeaderIconButton(
+                systemName: showSearch ? "xmark.circle.fill" : "magnifyingglass",
+                isActive: showSearch
+            ) {
                 withAnimation(.easeInOut(duration: 0.15)) { showSearch.toggle() }
                 if !showSearch { searchQuery = "" }
-            } label: {
-                Image(systemName: showSearch ? "xmark.circle.fill" : "magnifyingglass")
-                    .foregroundStyle(showSearch ? Color.vaultPrimary : Color.vaultTextDim)
             }
-            .buttonStyle(.plain)
             .keyboardShortcut("f", modifiers: .command)
-            .help(String(localized: "Search JSON (⌘F)", comment: "Pane search button tooltip"))
+            .help(String(localized: "Search JSON (⌘F)", comment: "Pane search tooltip"))
 
-            Button(rawMode
-                   ? String(localized: "Tree", comment: "Toggle tree view")
-                   : String(localized: "Raw", comment: "Toggle raw view"),
-                   action: onRawModeToggle)
-                .buttonStyle(.bordered)
-                .controlSize(.mini)
-                .tint(Color.vaultPrimary)
+            ToggleRawButton(rawMode: rawMode, action: onRawModeToggle)
 
-            Button(action: onDelete) {
-                Image(systemName: "trash")
-                    .foregroundStyle(Color.vaultRed)
-            }
-            .buttonStyle(.plain)
-            .help(String(localized: "Delete entry", comment: "Pane delete button tooltip"))
+            DeletePaneButton(action: onDelete)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 14)
+        .frame(height: 48)
         .background(Color.vaultBgElev)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Color.vaultBorder).frame(height: 1)
+        }
+    }
+
+    private func metaBadge(text: String) -> some View {
+        Text(text)
+            .font(.system(size: 10, weight: .medium, design: .monospaced))
+            .foregroundStyle(Color.vaultTextFaint)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .background(Color.vaultBgDeep, in: RoundedRectangle(cornerRadius: 4))
     }
 
     // MARK: - Search bar
 
     private var searchBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 7) {
             Image(systemName: "magnifyingglass")
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Color.vaultTextDim)
-                .font(.callout)
-            TextField(
-                String(localized: "Search JSON…", comment: "JSON search placeholder"),
-                text: $searchQuery
+            TextField("", text: $searchQuery, prompt:
+                Text(String(localized: "Search JSON…", comment: "JSON search placeholder"))
+                    .foregroundStyle(Color.vaultTextDim)
             )
             .textFieldStyle(.plain)
+            .font(.system(size: 12))
             .foregroundStyle(Color.vaultText)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
         .background(Color.vaultBgDeep)
     }
 
@@ -124,10 +138,13 @@ struct PaneView: View {
 
     @ViewBuilder
     private func contentArea(entry: Entry) -> some View {
-        if rawMode {
+        if entryIsLoading {
+            TreeSkeletonStack()
+                .background(Color.vaultBg)
+        } else if rawMode {
             ScrollView {
                 Text(entry.cleaned)
-                    .font(.system(.body, design: .monospaced))
+                    .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(Color.vaultText)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .textSelection(.enabled)
@@ -152,15 +169,15 @@ struct PaneView: View {
     private var emptyDropZone: some View {
         ZStack {
             Color.vaultBg
-            VStack(spacing: 12) {
-                Image(systemName: "arrow.down.doc")
-                    .font(.largeTitle)
-                    .foregroundStyle(Color.vaultTextFaint)
+            VStack(spacing: 14) {
+                Image(systemName: "curlybraces")
+                    .font(.system(size: 38, weight: .ultraLight))
+                    .foregroundStyle(Color.vaultPrimary.opacity(0.3))
                 Text(String(localized: "Drop JSON here", comment: "Drop zone label"))
-                    .font(.title3)
-                    .foregroundStyle(Color.vaultTextFaint)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Color.vaultTextDim)
                 Text(String(localized: "Drag an entry from the sidebar, or drop a .json file", comment: "Drop zone hint"))
-                    .font(.callout)
+                    .font(.system(size: 11))
                     .foregroundStyle(Color.vaultTextFaint)
             }
         }
@@ -170,7 +187,6 @@ struct PaneView: View {
                 .padding(20)
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // File drop ONLY on the empty zone — avoids conflict with Entry drop above
         .onDrop(of: [UTType.fileURL], isTargeted: nil, perform: handleFileDrop)
     }
 
@@ -209,5 +225,89 @@ struct PaneView: View {
             }
         }
         return !providers.isEmpty
+    }
+}
+
+// MARK: - Header buttons
+
+private struct PaneHeaderIconButton: View {
+    let systemName: String
+    let isActive: Bool
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(color)
+                .frame(width: 24, height: 24)
+                .background(
+                    hovered ? Color.vaultBgCard : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 4)
+                )
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+    }
+
+    private var color: Color {
+        if isActive { return Color.vaultPrimary }
+        return hovered ? Color.vaultText : Color.vaultTextDim
+    }
+}
+
+private struct ToggleRawButton: View {
+    let rawMode: Bool
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(rawMode
+                 ? String(localized: "Tree", comment: "Toggle raw → tree")
+                 : String(localized: "Raw", comment: "Toggle tree → raw"))
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(rawMode ? Color.vaultBgDeep : Color.vaultPrimary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(
+                    rawMode ? Color.vaultPrimary : Color.vaultBgCard,
+                    in: RoundedRectangle(cornerRadius: 4)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 4)
+                        .strokeBorder(
+                            rawMode
+                            ? Color.vaultPrimary
+                            : (hovered ? Color.vaultPrimary : Color.vaultBorder),
+                            lineWidth: 1
+                        )
+                )
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(.easeInOut(duration: 0.12), value: hovered)
+    }
+}
+
+private struct DeletePaneButton: View {
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "trash")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(hovered ? Color.vaultRed : Color.vaultTextFaint)
+                .frame(width: 24, height: 24)
+                .background(
+                    hovered ? Color.vaultBgCard : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 4)
+                )
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .help(String(localized: "Delete entry", comment: "Pane delete tooltip"))
     }
 }

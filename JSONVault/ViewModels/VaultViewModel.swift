@@ -12,6 +12,8 @@ final class VaultViewModel {
 
     private(set) var entries: [Entry] = []
     private(set) var filteredEntries: [Entry] = []
+    /// True while `loadEntries()` is in flight — drives the sidebar skeleton loader.
+    private(set) var isLoading: Bool = true
 
     var selectedEntryA: Entry?
     var selectedEntryB: Entry?
@@ -36,6 +38,10 @@ final class VaultViewModel {
     // MARK: - Load
 
     func loadEntries() async {
+        isLoading = true
+        defer { isLoading = false }
+        // Give the skeleton loader a beat to render even on fast loads
+        try? await Task.sleep(for: .milliseconds(180))
         do {
             entries = try await storage?.loadEntries() ?? []
             updateFiltered()

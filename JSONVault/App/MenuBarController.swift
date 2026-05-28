@@ -123,8 +123,12 @@ final class MenuBarController {
         )
         Task {
             guard let storage = try? VaultStorage() else { return }
-            try? await storage.saveEntry(entry)
-            logger.info("Saved clipboard entry")
+            do {
+                try await storage.saveEntry(entry)
+                logger.info("Saved clipboard entry")
+            } catch {
+                logger.error("Clipboard save failed: \(error)")
+            }
         }
     }
 

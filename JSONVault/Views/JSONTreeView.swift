@@ -1,5 +1,7 @@
-// JSONTreeView — collapsible JSON tree. Caches the parsed tree and indexes diffs
-// by path so navigation/hover stay O(1) per row even on large JSON.
+// JSONTreeView — Step H. Warm-dark tree with Step H value semantics:
+// keys .vaultGreen, strings .vaultRed, numbers .vaultPurple, bools .vaultCyan,
+// null .vaultTextFaint, brackets/punctuation .vaultPrimary. Spring-animated
+// disclosure, per-row hover, O(1) diff lookup.
 import SwiftUI
 import AppKit
 
@@ -15,12 +17,8 @@ struct JSONTreeView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            treeToolbar
-            Divider()
             if cachedRoot == nil {
-                Text(String(localized: "No JSON to display", comment: "JSONTreeView empty state"))
-                    .foregroundStyle(Color.vaultTextFaint)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                emptyState
             } else {
                 treeScrollView
             }
@@ -35,25 +33,19 @@ struct JSONTreeView: View {
         .onChange(of: searchQuery) { _, q in
             if !q.isEmpty { autoExpandForSearch(q) }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .vaultTreeExpandAll)) { _ in
+            expandAll()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .vaultTreeCollapseAll)) { _ in
+            expandedPaths.removeAll()
+        }
     }
 
-    // MARK: - Subviews
-
-    private var treeToolbar: some View {
-        HStack(spacing: 4) {
-            Button(String(localized: "Expand All", comment: "Tree toolbar button")) { expandAll() }
-                .keyboardShortcut("e", modifiers: .option)
-            Text("·").foregroundStyle(Color.vaultTextFaint)
-            Button(String(localized: "Collapse All", comment: "Tree toolbar button")) { expandedPaths.removeAll() }
-                .keyboardShortcut("c", modifiers: .option)
-            Spacer()
-        }
-        .buttonStyle(.plain)
-        .font(.caption)
-        .foregroundStyle(Color.vaultPrimary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(Color.vaultBgElev)
+    private var emptyState: some View {
+        Text(String(localized: "No JSON to display", comment: "JSONTreeView empty state"))
+            .font(.system(size: 11))
+            .foregroundStyle(Color.vaultTextFaint)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var treeScrollView: some View {
@@ -70,7 +62,7 @@ struct JSONTreeView: View {
                     )
                 }
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, 6)
         }
     }
 
@@ -144,7 +136,7 @@ struct JSONTreeView: View {
     }
 }
 
-// MARK: - Tree node row (per-row hover state — does NOT re-render the whole tree)
+// MARK: - Tree node row (per-row hover keeps the tree fast)
 
 private struct TreeNodeRow: View {
     let node: JSONNode
@@ -167,7 +159,7 @@ private struct TreeNodeRow: View {
         }
         .font(.system(.body, design: .monospaced))
         .padding(.vertical, 2)
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(rowBackgroundColor)
         .contentShape(Rectangle())
@@ -204,10 +196,9 @@ private struct TreeNodeRow: View {
     @ViewBuilder
     private var keyLabel: some View {
         if let key = node.key {
-            Text(key)
-                .foregroundStyle(Color.vaultText)
-            Text(": ")
-                .foregroundStyle(Color.vaultTextFaint)
+            Text(key).foregroundStyle(Color.vaultGreen)
+            Text(":").foregroundStyle(Color.vaultPrimary)
+            Spacer().frame(width: 4)
         }
     }
 
@@ -217,17 +208,17 @@ private struct TreeNodeRow: View {
         case .null:
             Text("null").foregroundStyle(Color.vaultTextFaint)
         case .bool(let b):
-            Text(b ? "true" : "false").foregroundStyle(Color.vaultPurple)
+            Text(b ? "true" : "false").foregroundStyle(Color.vaultCyan)
         case .integer(let n):
-            Text("\(n)").foregroundStyle(Color.vaultCyan)
+            Text("\(n)").foregroundStyle(Color.vaultPurple)
         case .double(let d):
-            Text(d.formatted()).foregroundStyle(Color.vaultCyan)
+            Text(d.formatted()).foregroundStyle(Color.vaultPurple)
         case .string(let s):
             stringValueLabel(s)
         case .array(let a):
-            Text(a.isEmpty ? "[]" : "[\(a.count)]").foregroundStyle(Color.vaultTextDim)
+            Text(a.isEmpty ? "[]" : "[\(a.count)]").foregroundStyle(Color.vaultPrimary)
         case .object(let o):
-            Text(o.isEmpty ? "{}" : "{\(o.count)}").foregroundStyle(Color.vaultTextDim)
+            Text(o.isEmpty ? "{}" : "{\(o.count)}").foregroundStyle(Color.vaultPrimary)
         }
     }
 
@@ -243,17 +234,20 @@ private struct TreeNodeRow: View {
             }
             .buttonStyle(.plain)
         } else {
-            Text("\"\(s)\"").foregroundStyle(Color.vaultGreen)
+            Text("\"\(s)\"").foregroundStyle(Color.vaultRed)
         }
     }
 
     private var copyPathButton: some View {
         Button(action: onCopyPath) {
             HStack(spacing: 3) {
-                Image(systemName: "doc.on.doc").font(.caption2)
-                Text(node.path).font(.caption2).lineLimit(1)
+                Image(systemName: "doc.on.doc").font(.system(size: 9))
+                Text(node.path).font(.system(size: 9)).lineLimit(1)
             }
             .foregroundStyle(Color.vaultPrimary)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 2)
+            .background(Color.vaultBgCard, in: RoundedRectangle(cornerRadius: 3))
         }
         .buttonStyle(.plain)
         .padding(.trailing, 8)
@@ -270,7 +264,7 @@ private struct TreeNodeRow: View {
             }
         }
         if isMatchingSearch { return Color.vaultPrimary.opacity(0.25) }
-        if isHovered { return Color.primary.opacity(0.06) }
+        if isHovered { return Color.vaultBgCard }
         return Color.clear
     }
 
