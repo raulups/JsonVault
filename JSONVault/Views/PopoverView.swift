@@ -382,7 +382,7 @@ private struct PopoverTreeRow: View {
             Color.clear.frame(width: 3)
             if let key = node.key {
                 Text(key).foregroundStyle(Color.vaultGreen)
-                Text(": ").foregroundStyle(Color.vaultPrimary)
+                Text(": ").foregroundStyle(Color.vaultBracket)
             }
             valueText.lineLimit(1)
             Spacer(minLength: 0)
@@ -431,19 +431,19 @@ private struct PopoverTreeRow: View {
             Text("null").foregroundStyle(Color.vaultTextFaint)
         case .object(let d):
             if isExpanded {
-                Text("{").foregroundStyle(Color.vaultPrimary)
+                Text("{").foregroundStyle(Color.vaultBracket)
             } else {
-                Text("{ ").foregroundStyle(Color.vaultPrimary)
+                Text("{ ").foregroundStyle(Color.vaultBracket)
                 + Text("\(d.count)").foregroundStyle(Color.vaultPurple)
-                + Text(d.count == 1 ? " key }" : " keys }").foregroundStyle(Color.vaultPrimary)
+                + Text(d.count == 1 ? " key }" : " keys }").foregroundStyle(Color.vaultBracket)
             }
         case .array(let a):
             if isExpanded {
-                Text("[").foregroundStyle(Color.vaultPrimary)
+                Text("[").foregroundStyle(Color.vaultBracket)
             } else {
-                Text("[ ").foregroundStyle(Color.vaultPrimary)
+                Text("[ ").foregroundStyle(Color.vaultBracket)
                 + Text("\(a.count)").foregroundStyle(Color.vaultPurple)
-                + Text(a.count == 1 ? " item ]" : " items ]").foregroundStyle(Color.vaultPrimary)
+                + Text(a.count == 1 ? " item ]" : " items ]").foregroundStyle(Color.vaultBracket)
             }
         }
     }

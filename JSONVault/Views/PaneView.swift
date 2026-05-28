@@ -34,7 +34,7 @@ struct PaneView: View {
                 }
                 contentArea(entry: entry)
             } else {
-                emptyDropZone
+                emptyDropZoneVisual
             }
         }
         .background(Color.vaultBg)
@@ -57,6 +57,10 @@ struct PaneView: View {
                     .allowsHitTesting(false)
             }
         }
+        // BOTH drop modifiers live on the outermost container so they fire even
+        // when the pane is empty. The previous version had .onDrop inside the
+        // emptyDropZone view, which became unreachable once the pane had any
+        // entry — and worse, blocked Entry drops when empty.
         .dropDestination(for: Entry.self) { items, location in
             guard let first = items.first else { return false }
             if let onDropEntryToCompare, paneWidth > 0, location.x > paneWidth * 0.65 {
@@ -66,6 +70,7 @@ struct PaneView: View {
             }
             return true
         } isTargeted: { isDropTargeted = $0 }
+        .onDrop(of: [UTType.fileURL], isTargeted: nil, perform: handleFileDrop)
     }
 
     // MARK: - Header (48px)
@@ -170,9 +175,9 @@ struct PaneView: View {
         }
     }
 
-    // MARK: - Empty / drop zone
+    // MARK: - Empty drop zone (visual only — drop modifiers live on the body)
 
-    private var emptyDropZone: some View {
+    private var emptyDropZoneVisual: some View {
         ZStack {
             Color.vaultBg
             VStack(spacing: 14) {
@@ -193,7 +198,6 @@ struct PaneView: View {
                 .padding(20)
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onDrop(of: [UTType.fileURL], isTargeted: nil, perform: handleFileDrop)
     }
 
     // MARK: - Helpers

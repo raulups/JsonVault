@@ -37,15 +37,15 @@ struct VaultWindow: View {
         }
         .background(Color.vaultBg)
         .overlay(alignment: .bottom) {
-            if vm.compareMode, let diff = vm.diffResult {
+            if vm.hasPaneB, let diff = vm.diffResult {
                 DiffBar(result: diff, onClear: {
-                    withAnimation(.spring(duration: 0.25)) { vm.toggleCompare() }
+                    withAnimation(.spring(duration: 0.25)) { vm.closePaneB() }
                 })
                 .padding(.bottom, 16)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(.spring(duration: 0.25), value: vm.compareMode)
+        .animation(.spring(duration: 0.25), value: vm.hasPaneB)
         .animation(.spring(duration: 0.3), value: sidebarVisible)
         .task { await vm.loadEntries() }
         .frame(minWidth: 900, minHeight: 600)
@@ -89,10 +89,14 @@ struct VaultWindow: View {
             Rectangle().fill(Color.vaultBorder).frame(width: 1, height: 18)
 
             TitlebarIconButton(
-                systemName: vm.compareMode ? "rectangle.split.2x1.fill" : "rectangle.split.2x1",
+                systemName: vm.hasPaneB ? "rectangle.split.2x1.fill" : "rectangle.split.2x1",
                 tooltip: String(localized: "Toggle compare (⌘D)", comment: "Titlebar tooltip"),
-                isActive: vm.compareMode,
-                action: { withAnimation(.spring(duration: 0.25)) { vm.toggleCompare() } }
+                isActive: vm.hasPaneB,
+                action: {
+                    withAnimation(.spring(duration: 0.25)) {
+                        if vm.hasPaneB { vm.closePaneB() } else { vm.toggleCompare() }
+                    }
+                }
             )
             .keyboardShortcut("d", modifiers: .command)
 
@@ -314,13 +318,13 @@ private struct DetailView: View {
                 onRawModeToggle: { vm.rawModeA.toggle() },
                 onDelete: { Task { if let e = vm.selectedEntryA { await vm.deleteEntry(e) } } },
                 onClose: { vm.closePaneA() },
-                diffResult: vm.compareMode ? vm.diffResult : nil,
+                diffResult: vm.hasPaneB ? vm.diffResult : nil,
                 onDropEntry: { vm.selectEntryA($0) },
-                onDropEntryToCompare: vm.compareMode ? nil : { vm.selectEntryB($0) }
+                onDropEntryToCompare: vm.hasPaneB ? nil : { vm.selectEntryB($0) }
             )
             .frame(maxWidth: .infinity)
 
-            if vm.compareMode {
+            if vm.hasPaneB {
                 Rectangle().fill(Color.vaultBorder).frame(width: 1)
                 PaneView(
                     entry: vm.selectedEntryB,
@@ -330,7 +334,7 @@ private struct DetailView: View {
                     onRawModeToggle: { vm.rawModeB.toggle() },
                     onDelete: { Task { if let e = vm.selectedEntryB { await vm.deleteEntry(e) } } },
                     onClose: { vm.closePaneB() },
-                    diffResult: vm.compareMode ? vm.diffResult : nil,
+                    diffResult: vm.diffResult,
                     onDropEntry: { vm.selectEntryB($0) },
                     onDropEntryToCompare: nil
                 )
@@ -338,6 +342,6 @@ private struct DetailView: View {
                 .transition(.move(edge: .trailing))
             }
         }
-        .animation(.spring(duration: 0.25), value: vm.compareMode)
+        .animation(.spring(duration: 0.25), value: vm.hasPaneB)
     }
 }

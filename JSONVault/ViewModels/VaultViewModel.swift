@@ -23,6 +23,12 @@ final class VaultViewModel {
     var rawModeB: Bool = false
     private(set) var diffResult: DiffResult?
 
+    /// True only when compareMode is on AND pane B actually has an entry. Use
+    /// this everywhere instead of `compareMode` when rendering / gating pane B
+    /// — it prevents stale state from showing an empty pane B after restore or
+    /// a half-completed toggle.
+    var hasPaneB: Bool { selectedEntryB != nil && compareMode }
+
     // Cached JSON trees — built off the main actor so selection feels instant
     // even for huge payloads.
     private(set) var cachedTreeA: JSONNode?
@@ -91,15 +97,18 @@ final class VaultViewModel {
 
     // MARK: - Pane close (clear without deleting the entry)
 
+    /// Closes pane A. Per spec: must NOT touch compareMode.
     func closePaneA() {
         selectedEntryA = nil
         cachedTreeA = nil
         isParsingA = false
         parseTaskA?.cancel()
-        diffResult = nil
+        // diffResult is recomputed — it will end up nil since A is gone.
+        recomputeDiff()
         persistSession()
     }
 
+    /// Closes pane B. Per spec: must also disable compareMode.
     func closePaneB() {
         selectedEntryB = nil
         cachedTreeB = nil
@@ -291,7 +300,10 @@ final class VaultViewModel {
             selectedEntryB = entry
             scheduleParseB(for: entry)
         }
-        compareMode = dict["compare"] == "1"
+        // Safeguard: compareMode can only be true if B was actually restored.
+        // Prevents an orphan compareMode=true with selectedEntryB=nil (which
+        // would later auto-enable compare the moment any pane is touched).
+        compareMode = (dict["compare"] == "1") && (selectedEntryB != nil)
         recomputeDiff()
     }
 }

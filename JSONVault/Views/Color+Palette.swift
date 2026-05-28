@@ -1,54 +1,115 @@
-// Color+Palette — single source of truth. Step J adds a full light variant.
+// Color+Palette — single source of truth. Step K: every surface/text/border
+// and JSON syntax token is a computed `static var` that picks a light or dark
+// hex based on ThemeManager.shared.resolved. Since ThemeManager is @Observable
+// and SwiftUI evaluates view bodies inside withObservationTracking, any view
+// that reads a palette token automatically re-renders when the theme flips.
 //
-// Every surface/text/border token resolves at draw time via
-// NSColor(name:dynamicProvider:), so when ThemeSwitch updates NSApp.appearance
-// the entire UI re-renders into the right palette automatically.
-//
-// Accents (mustard primary, JSON value colors) are intentionally shared between
-// modes — they're designed to work on warm cream AND warm dark.
+// Brand (vaultPrimary*) and vaultPink stay constant — they were designed to
+// work on both warm paper and warm dark.
 import SwiftUI
 import AppKit
 
-// MARK: - SwiftUI Color tokens
-
 extension Color {
-    // Surfaces
-    static let vaultBg     = Color.dynamicHex(light: "#FAF7F2", dark: "#14110E")
-    static let vaultBgElev = Color.dynamicHex(light: "#F2EDE4", dark: "#1A1612")
-    static let vaultBgCard = Color.dynamicHex(light: "#EDE7DC", dark: "#1F1A14")
-    static let vaultBgDeep = Color.dynamicHex(light: "#E5DDD0", dark: "#0E0C0A")
+    // MARK: - Surfaces
+    static var vaultBg: Color {
+        ThemeManager.shared.resolved == .light
+            ? Color(hex: "#F5F0E8")
+            : Color(hex: "#14110E")
+    }
 
-    // Text — inverts: cream on dark, near-black on cream
-    static let vaultText      = Color.dynamicHex(light: "#1A1612", dark: "#F5EFE1")
-    static let vaultTextDim   = Color.dynamicHex(light: "#1A1612", dark: "#F5EFE1", alpha: 0.60)
-    static let vaultTextFaint = Color.dynamicHex(light: "#1A1612", dark: "#F5EFE1", alpha: 0.35)
+    static var vaultBgElev: Color {
+        ThemeManager.shared.resolved == .light
+            ? Color(hex: "#EDE6D8")
+            : Color(hex: "#1A1612")
+    }
 
-    // Accent (mustard) — same in both modes
+    static var vaultBgCard: Color {
+        ThemeManager.shared.resolved == .light
+            ? Color(hex: "#E8E0CF")
+            : Color(hex: "#1F1A14")
+    }
+
+    static var vaultBgDeep: Color {
+        ThemeManager.shared.resolved == .light
+            ? Color(hex: "#DDD4C0")
+            : Color(hex: "#0E0C0A")
+    }
+
+    // MARK: - Text
+    static var vaultText: Color {
+        ThemeManager.shared.resolved == .light
+            ? Color(hex: "#1C1713")
+            : Color(hex: "#F5EFE1")
+    }
+
+    static var vaultTextDim: Color {
+        let base = ThemeManager.shared.resolved == .light ? "#1C1713" : "#F5EFE1"
+        let alpha = ThemeManager.shared.resolved == .light ? 0.65 : 0.60
+        return Color(hex: base).opacity(alpha)
+    }
+
+    static var vaultTextFaint: Color {
+        let base = ThemeManager.shared.resolved == .light ? "#1C1713" : "#F5EFE1"
+        let alpha = ThemeManager.shared.resolved == .light ? 0.40 : 0.35
+        return Color(hex: base).opacity(alpha)
+    }
+
+    // MARK: - Borders
+    static var vaultBorder: Color {
+        let base = ThemeManager.shared.resolved == .light ? "#1C1713" : "#F5EFE1"
+        let alpha = ThemeManager.shared.resolved == .light ? 0.10 : 0.08
+        return Color(hex: base).opacity(alpha)
+    }
+
+    static var vaultBorderHi: Color {
+        let base = ThemeManager.shared.resolved == .light ? "#1C1713" : "#F5EFE1"
+        let alpha = ThemeManager.shared.resolved == .light ? 0.20 : 0.16
+        return Color(hex: base).opacity(alpha)
+    }
+
+    // MARK: - Brand (mustard — unchanged across modes)
     static let vaultPrimary   = Color(hex: "#F2B33D")
     static let vaultPrimaryHi = Color(hex: "#FFD27A")
     static let vaultPrimaryLo = Color(hex: "#C98A1F")
 
-    // JSON value palette — same in both modes
-    static let vaultCyan   = Color(hex: "#5DCAFF")
-    static let vaultGreen  = Color(hex: "#7BD49B")
-    static let vaultRed    = Color(hex: "#E96B4A")
-    static let vaultPurple = Color(hex: "#B19BFF")
-    static let vaultPink   = Color(hex: "#F2A6CE")
-
-    // Borders — derived from text color at 8% / 16%
-    static let vaultBorder   = Color.dynamicHex(light: "#1A1612", dark: "#F5EFE1", alpha: 0.08)
-    static let vaultBorderHi = Color.dynamicHex(light: "#1A1612", dark: "#F5EFE1", alpha: 0.16)
-
-    // MARK: Dynamic constructor
-
-    /// Returns a SwiftUI Color backed by a dynamic NSColor that picks the right
-    /// hex based on the current NSAppearance at draw time.
-    static func dynamicHex(light: String, dark: String, alpha: CGFloat = 1.0) -> Color {
-        Color(nsColor: NSColor.vaultDynamic(light: light, dark: dark, alpha: alpha))
+    // MARK: - JSON value palette
+    // Light variants are deeper for proper contrast on warm cream backgrounds.
+    static var vaultCyan: Color {
+        ThemeManager.shared.resolved == .light
+            ? Color(hex: "#0277A8")   // deep cyan/teal
+            : Color(hex: "#5DCAFF")
     }
 
-    // MARK: Plain hex
+    static var vaultGreen: Color {
+        ThemeManager.shared.resolved == .light
+            ? Color(hex: "#2E7D4F")   // darker green
+            : Color(hex: "#7BD49B")
+    }
 
+    static var vaultRed: Color {
+        ThemeManager.shared.resolved == .light
+            ? Color(hex: "#C0392B")   // deeper red
+            : Color(hex: "#E96B4A")
+    }
+
+    static var vaultPurple: Color {
+        ThemeManager.shared.resolved == .light
+            ? Color(hex: "#6B4FBB")   // deeper purple
+            : Color(hex: "#B19BFF")
+    }
+
+    static let vaultPink = Color(hex: "#F2A6CE")
+
+    // MARK: - Brackets / JSON syntax decoration
+    // Used for `{`, `}`, `[`, `]`, `,`, `:` — anywhere the bright mustard would
+    // be hard to read on warm cream.
+    static var vaultBracket: Color {
+        ThemeManager.shared.resolved == .light
+            ? Color(hex: "#B07B1A")
+            : Color(hex: "#F2B33D")
+    }
+
+    // MARK: - Hex parser
     init(hex: String) {
         let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
         var int: UInt64 = 0
@@ -70,21 +131,14 @@ extension Color {
     }
 }
 
-// MARK: - AppKit (NSColor) bridge
+// MARK: - AppKit bridge
 
 extension NSColor {
-    /// Dynamic NSColor for the window background. Resolves to the warm cream
-    /// or warm dark surface based on the current effective appearance.
-    static let vaultBg: NSColor = vaultDynamic(light: "#FAF7F2", dark: "#14110E")
-
-    /// Builds a dynamic NSColor that switches between two hex values according
-    /// to the appearance passed at draw time.
-    static func vaultDynamic(light: String, dark: String, alpha: CGFloat = 1.0) -> NSColor {
-        NSColor(name: nil) { appearance in
-            let resolved = appearance.bestMatch(from: [.aqua, .darkAqua]) ?? .aqua
-            let hex = (resolved == .darkAqua) ? dark : light
-            return NSColor(vaultHex: hex).withAlphaComponent(alpha)
-        }
+    /// Dynamic background for the vault NSWindow. Resolves via NSAppearance at
+    /// draw time so the window auto-updates when NSApp.appearance changes.
+    static let vaultBg: NSColor = NSColor(name: nil) { appearance in
+        let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        return NSColor(vaultHex: isDark ? "#14110E" : "#F5F0E8")
     }
 
     convenience init(vaultHex hex: String) {

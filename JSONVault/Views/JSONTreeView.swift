@@ -195,7 +195,7 @@ private struct TreeNodeRow: View {
     private var keyLabel: some View {
         if let key = node.key {
             Text(key).foregroundStyle(Color.vaultGreen)
-            Text(":").foregroundStyle(Color.vaultPrimary)
+            Text(":").foregroundStyle(Color.vaultBracket)
             Spacer().frame(width: 4)
         }
     }
@@ -214,9 +214,9 @@ private struct TreeNodeRow: View {
         case .string(let s):
             stringValueLabel(s)
         case .array(let a):
-            Text(a.isEmpty ? "[]" : "[\(a.count)]").foregroundStyle(Color.vaultPrimary)
+            Text(a.isEmpty ? "[]" : "[\(a.count)]").foregroundStyle(Color.vaultBracket)
         case .object(let o):
-            Text(o.isEmpty ? "{}" : "{\(o.count)}").foregroundStyle(Color.vaultPrimary)
+            Text(o.isEmpty ? "{}" : "{\(o.count)}").foregroundStyle(Color.vaultBracket)
         }
     }
 

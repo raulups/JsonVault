@@ -1,6 +1,41 @@
-// ThemeSwitch — cycles System / Light / Dark, persists to UserDefaults, applies NSApp.appearance
+// ThemeSwitch — cycles System / Light / Dark, persists to UserDefaults,
+// applies NSApp.appearance, and keeps ThemeManager.shared in sync so the
+// SwiftUI palette resolves instantly.
 import SwiftUI
 import AppKit
+
+// MARK: - ThemeManager (observed by every view that reads the palette)
+
+/// Effectively single-threaded: writes always come from `ThemeMode.apply`
+/// which is @MainActor, and reads happen from SwiftUI view bodies which also
+/// run on MainActor. Marked `@unchecked Sendable` so Color computed vars can
+/// reference `shared.resolved` from the (nominally nonisolated) Color extension
+/// scope.
+@Observable
+final class ThemeManager: @unchecked Sendable {
+    static let shared = ThemeManager()
+
+    enum Resolved: Sendable { case light, dark }
+
+    /// The currently-resolved variant. Color tokens in Color+Palette consult
+    /// this to pick the right hex at draw time.
+    var resolved: Resolved = .dark
+
+    private init() {}
+
+    @MainActor
+    func update(for mode: ThemeMode) {
+        switch mode {
+        case .light: resolved = .light
+        case .dark:  resolved = .dark
+        case .system:
+            let effective = NSApplication.shared.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) ?? .aqua
+            resolved = (effective == .darkAqua) ? .dark : .light
+        }
+    }
+}
+
+// MARK: - ThemeMode (user preference)
 
 enum ThemeMode: String, CaseIterable {
     case system, light, dark
@@ -29,19 +64,24 @@ enum ThemeMode: String, CaseIterable {
         }
     }
 
+    @MainActor
     static func apply(_ mode: ThemeMode) {
         switch mode {
         case .system: NSApp.appearance = nil
         case .light:  NSApp.appearance = NSAppearance(named: .aqua)
         case .dark:   NSApp.appearance = NSAppearance(named: .darkAqua)
         }
+        ThemeManager.shared.update(for: mode)
     }
 
+    @MainActor
     static func restoreSaved() {
         let raw = UserDefaults.standard.string(forKey: udKey) ?? ThemeMode.system.rawValue
         apply(ThemeMode(rawValue: raw) ?? .system)
     }
 }
+
+// MARK: - Cycle button
 
 struct ThemeSwitch: View {
     @State private var mode: ThemeMode = {
