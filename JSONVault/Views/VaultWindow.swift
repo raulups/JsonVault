@@ -27,9 +27,9 @@ struct VaultWindow: View {
                 if sidebarVisible {
                     SidebarView(vm: vm)
                         .frame(width: 280)
-                        .transition(.move(edge: .leading).combined(with: .opacity))
+                        .transition(.move(edge: .leading))
                     Rectangle().fill(Color.vaultBorder).frame(width: 1)
-                        .transition(.opacity)
+                        .transition(.move(edge: .leading))
                 }
                 DetailView(vm: vm)
                     .frame(maxWidth: .infinity)
@@ -55,10 +55,11 @@ struct VaultWindow: View {
 
     private var customTitlebar: some View {
         HStack(spacing: 10) {
-            TitlebarIconButton(
-                systemName: sidebarVisible ? "sidebar.left" : "sidebar.left.and.right",
-                tooltip: String(localized: "Toggle sidebar (⌘⇧L)", comment: "Titlebar tooltip"),
-                isActive: false,
+            // Sidebar toggle. We always use the same SF Symbol and dim it when
+            // the sidebar is collapsed — the previous "sidebar.left.and.right"
+            // isn't a real SF Symbol, which is why the button was invisible.
+            SidebarToggleButton(
+                isVisible: sidebarVisible,
                 action: toggleSidebar
             )
             .keyboardShortcut("l", modifiers: [.command, .shift])
@@ -111,6 +112,35 @@ struct VaultWindow: View {
             sidebarVisible.toggle()
         }
         UserDefaults.standard.set(sidebarVisible, forKey: Self.sidebarKey)
+    }
+}
+
+// MARK: - Sidebar toggle (single icon, dimmed when sidebar hidden)
+
+private struct SidebarToggleButton: View {
+    let isVisible: Bool
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "sidebar.leading")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(foregroundColor)
+                .frame(width: 24, height: 24)
+                .background(
+                    hovered ? Color.vaultBgCard : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 4)
+                )
+        }
+        .buttonStyle(.plain)
+        .help(String(localized: "Toggle sidebar (⌘⇧L)", comment: "Titlebar tooltip"))
+        .onHover { hovered = $0 }
+    }
+
+    private var foregroundColor: Color {
+        if !isVisible { return Color.vaultTextFaint }
+        return hovered ? Color.vaultText : Color.vaultTextDim
     }
 }
 
