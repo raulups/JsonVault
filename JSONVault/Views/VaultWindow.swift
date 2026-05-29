@@ -35,7 +35,10 @@ struct VaultWindow: View {
                     .frame(maxWidth: .infinity)
             }
         }
-        .background(Color.vaultBg)
+        // Whole-window vibrancy. .underWindowBackground blends with the desktop
+        // / wallpaper sitting behind the window — same effect macOS apps like
+        // Finder and Notes use for their windows.
+        .background(VisualEffect(material: .underWindowBackground, blendingMode: .behindWindow))
         .overlay(alignment: .bottom) {
             if vm.hasPaneB, let diff = vm.diffResult {
                 DiffBar(result: diff, onClear: {
@@ -105,7 +108,7 @@ struct VaultWindow: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 44)
-        .background(Color.vaultBgElev)
+        .background(VisualEffect(material: .titlebar, blendingMode: .withinWindow))
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.vaultBorder).frame(height: 1)
         }
@@ -131,10 +134,11 @@ private struct SidebarToggleButton: View {
             Image(systemName: "sidebar.leading")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(foregroundColor)
-                .frame(width: 24, height: 24)
-                .background(
-                    hovered ? Color.vaultBgCard : Color.clear,
-                    in: RoundedRectangle(cornerRadius: 4)
+                .frame(width: 28, height: 28)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 7))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7)
+                        .strokeBorder(hovered ? Color.vaultBorderHi : Color.vaultBorder, lineWidth: 0.5)
                 )
         }
         .buttonStyle(.plain)
@@ -162,10 +166,11 @@ private struct TitlebarIconButton: View {
             Image(systemName: systemName)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(foregroundColor)
-                .frame(width: 24, height: 24)
-                .background(
-                    hovered ? Color.vaultBgCard : Color.clear,
-                    in: RoundedRectangle(cornerRadius: 4)
+                .frame(width: 28, height: 28)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 7))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7)
+                        .strokeBorder(borderColor, lineWidth: 0.5)
                 )
         }
         .buttonStyle(.plain)
@@ -176,6 +181,11 @@ private struct TitlebarIconButton: View {
     private var foregroundColor: Color {
         if isActive { return Color.vaultPrimary }
         return hovered ? Color.vaultText : Color.vaultTextDim
+    }
+
+    private var borderColor: Color {
+        if isActive { return Color.vaultPrimary.opacity(0.5) }
+        return hovered ? Color.vaultBorderHi : Color.vaultBorder
     }
 }
 
@@ -191,7 +201,8 @@ private struct SidebarView: View {
             Rectangle().fill(Color.vaultBorder).frame(height: 1)
             importExportBar
         }
-        .background(Color.vaultBgCard)
+        // Same .sidebar material the Finder / Mail / Notes sidebars use.
+        .background(VisualEffect(material: .sidebar, blendingMode: .behindWindow))
     }
 
     private var searchBar: some View {
@@ -209,7 +220,7 @@ private struct SidebarView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(Color.vaultBgDeep)
+        .background(VisualEffect(material: .underPageBackground, blendingMode: .withinWindow))
         .overlay(
             RoundedRectangle(cornerRadius: 5)
                 .strokeBorder(Color.vaultBorder, lineWidth: 1)
@@ -293,9 +304,14 @@ private struct SidebarIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 14, weight: .medium))
+                .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(hovered ? Color.vaultPrimary : Color.vaultTextDim)
-                .frame(width: 28, height: 24)
+                .frame(width: 28, height: 28)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 7))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7)
+                        .strokeBorder(hovered ? Color.vaultBorderHi : Color.vaultBorder, lineWidth: 0.5)
+                )
         }
         .buttonStyle(.plain)
         .help(tooltip)

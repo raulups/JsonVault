@@ -1,5 +1,5 @@
-// DiffBar — Step H. Floating warm-dark card with diff counts.
-// .vaultBgElev background, .vaultBorder stroke, cornerRadius 10, drop shadow.
+// DiffBar — Step M. Floating menu-material HUD with diff counts. Looks and
+// feels like a native macOS popup/HUD.
 import SwiftUI
 
 struct DiffBar: View {
@@ -24,13 +24,13 @@ struct DiffBar: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 9)
-        .background(Color.vaultBgElev)
+        .background(VisualEffect(material: .menu, blendingMode: .withinWindow))
         .overlay(
             RoundedRectangle(cornerRadius: 10)
                 .strokeBorder(Color.vaultBorder, lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: 10))
-        .shadow(color: Color.vaultBgDeep.opacity(0.5), radius: 12, x: 0, y: 4)
+        .shadow(color: Color.vaultBgDeep.opacity(0.4), radius: 16, x: 0, y: 6)
     }
 
     @ViewBuilder

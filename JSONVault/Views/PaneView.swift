@@ -37,7 +37,7 @@ struct PaneView: View {
                 emptyDropZoneVisual
             }
         }
-        .background(Color.vaultBg)
+        // No solid fill — pane sits on top of the window's vibrancy.
         .background(
             GeometryReader { geo in
                 Color.clear
@@ -110,7 +110,7 @@ struct PaneView: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 48)
-        .background(Color.vaultBgElev)
+        .background(VisualEffect(material: .headerView, blendingMode: .withinWindow))
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.vaultBorder).frame(height: 1)
         }
@@ -122,7 +122,7 @@ struct PaneView: View {
             .foregroundStyle(Color.vaultTextFaint)
             .padding(.horizontal, 5)
             .padding(.vertical, 1)
-            .background(Color.vaultBgDeep, in: RoundedRectangle(cornerRadius: 4))
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 4))
     }
 
     // MARK: - Search bar
@@ -142,7 +142,7 @@ struct PaneView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
-        .background(Color.vaultBgDeep)
+        .background(VisualEffect(material: .underPageBackground, blendingMode: .withinWindow))
     }
 
     // MARK: - Content
@@ -151,7 +151,6 @@ struct PaneView: View {
     private func contentArea(entry: Entry) -> some View {
         if isParsing {
             TreeSkeletonStack()
-                .background(Color.vaultBg)
         } else if rawMode {
             ScrollView {
                 Text(entry.cleaned)
@@ -161,7 +160,6 @@ struct PaneView: View {
                     .textSelection(.enabled)
                     .padding(16)
             }
-            .background(Color.vaultBg)
         } else {
             JSONTreeView(
                 root: cachedTree,
@@ -179,7 +177,7 @@ struct PaneView: View {
 
     private var emptyDropZoneVisual: some View {
         ZStack {
-            Color.vaultBg
+            Color.clear
             VStack(spacing: 14) {
                 Image(systemName: "curlybraces")
                     .font(.system(size: 38, weight: .ultraLight))
@@ -251,10 +249,11 @@ private struct PaneHeaderIconButton: View {
             Image(systemName: systemName)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(color)
-                .frame(width: 24, height: 24)
-                .background(
-                    hovered ? Color.vaultBgCard : Color.clear,
-                    in: RoundedRectangle(cornerRadius: 4)
+                .frame(width: 28, height: 28)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 7))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7)
+                        .strokeBorder(borderColor, lineWidth: 0.5)
                 )
         }
         .buttonStyle(.plain)
@@ -264,6 +263,11 @@ private struct PaneHeaderIconButton: View {
     private var color: Color {
         if isActive { return Color.vaultPrimary }
         return hovered ? Color.vaultText : Color.vaultTextDim
+    }
+
+    private var borderColor: Color {
+        if isActive { return Color.vaultPrimary.opacity(0.5) }
+        return hovered ? Color.vaultBorderHi : Color.vaultBorder
     }
 }
 
@@ -279,19 +283,22 @@ private struct ToggleRawButton: View {
                  : String(localized: "Raw", comment: "Toggle tree → raw"))
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(rawMode ? Color.vaultBgDeep : Color.vaultPrimary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(
-                    rawMode ? Color.vaultPrimary : Color.vaultBgCard,
-                    in: RoundedRectangle(cornerRadius: 4)
-                )
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .background {
+                    if rawMode {
+                        RoundedRectangle(cornerRadius: 7).fill(Color.vaultPrimary)
+                    } else {
+                        RoundedRectangle(cornerRadius: 7).fill(.ultraThinMaterial)
+                    }
+                }
                 .overlay(
-                    RoundedRectangle(cornerRadius: 4)
+                    RoundedRectangle(cornerRadius: 7)
                         .strokeBorder(
                             rawMode
                             ? Color.vaultPrimary
                             : (hovered ? Color.vaultPrimary : Color.vaultBorder),
-                            lineWidth: 1
+                            lineWidth: 0.5
                         )
                 )
         }
@@ -310,10 +317,11 @@ private struct DeletePaneButton: View {
             Image(systemName: "trash")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(hovered ? Color.vaultRed : Color.vaultTextFaint)
-                .frame(width: 24, height: 24)
-                .background(
-                    hovered ? Color.vaultBgCard : Color.clear,
-                    in: RoundedRectangle(cornerRadius: 4)
+                .frame(width: 28, height: 28)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 7))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7)
+                        .strokeBorder(hovered ? Color.vaultRed.opacity(0.5) : Color.vaultBorder, lineWidth: 0.5)
                 )
         }
         .buttonStyle(.plain)
@@ -331,10 +339,11 @@ private struct ClosePaneButton: View {
             Image(systemName: "xmark")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(hovered ? Color.vaultText : Color.vaultTextFaint)
-                .frame(width: 24, height: 24)
-                .background(
-                    hovered ? Color.vaultBgCard : Color.clear,
-                    in: RoundedRectangle(cornerRadius: 4)
+                .frame(width: 28, height: 28)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 7))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7)
+                        .strokeBorder(hovered ? Color.vaultBorderHi : Color.vaultBorder, lineWidth: 0.5)
                 )
         }
         .buttonStyle(.plain)

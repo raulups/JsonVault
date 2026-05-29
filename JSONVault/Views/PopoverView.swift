@@ -15,7 +15,9 @@ struct PopoverView: View {
             bottomBar
         }
         .frame(width: 460, height: 600)
-        .background(Color.vaultBg)
+        // Whole-popover vibrancy. Material .popover is what Spotlight / Raycast
+        // use — translucent, blends with whatever sits behind the popover.
+        .background(VisualEffect(material: .popover, blendingMode: .behindWindow))
         .onAppear { vm.pasteFromClipboard() }
     }
 
@@ -35,7 +37,7 @@ struct PopoverView: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 44)
-        .background(Color.vaultBgElev)
+        .background(VisualEffect(material: .titlebar, blendingMode: .withinWindow))
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.vaultBorder).frame(height: 1)
         }
@@ -54,7 +56,7 @@ struct PopoverView: View {
             .foregroundStyle(Color.vaultText)
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            .background(Color.vaultBgDeep)
+            .background(VisualEffect(material: .underPageBackground, blendingMode: .withinWindow))
             .overlay(
                 RoundedRectangle(cornerRadius: 5)
                     .strokeBorder(Color.vaultBorder, lineWidth: 1)
@@ -137,7 +139,7 @@ struct PopoverView: View {
                 .padding(.vertical, 6)
         }
         .frame(height: 140)
-        .background(Color.vaultBgDeep)
+        .background(VisualEffect(material: .underPageBackground, blendingMode: .withinWindow))
         .overlay(
             RoundedRectangle(cornerRadius: 6)
                 .strokeBorder(
@@ -160,7 +162,7 @@ struct PopoverView: View {
             Rectangle().fill(Color.vaultBorder).frame(height: 1)
             previewContent
         }
-        .background(Color.vaultBgCard)
+        .background(VisualEffect(material: .underPageBackground, blendingMode: .withinWindow))
         .overlay(
             RoundedRectangle(cornerRadius: 6)
                 .strokeBorder(Color.vaultBorder, lineWidth: 1)
@@ -203,7 +205,7 @@ struct PopoverView: View {
                 .foregroundStyle(Color.vaultTextFaint)
                 .padding(.horizontal, 5)
                 .padding(.vertical, 1)
-                .background(Color.vaultBgDeep, in: RoundedRectangle(cornerRadius: 4))
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 4))
         }
     }
 
@@ -269,7 +271,7 @@ struct PopoverView: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 52)
-        .background(Color.vaultBgElev)
+        .background(VisualEffect(material: .headerView, blendingMode: .withinWindow))
         .overlay(alignment: .top) {
             Rectangle().fill(Color.vaultBorder).frame(height: 1)
         }
@@ -320,9 +322,9 @@ private struct OpenVaultButton: View {
             .foregroundStyle(Color.vaultPrimary)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .background(Color.vaultBgCard, in: RoundedRectangle(cornerRadius: 6))
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 7))
             .overlay(
-                RoundedRectangle(cornerRadius: 6)
+                RoundedRectangle(cornerRadius: 7)
                     .strokeBorder(hovered ? Color.vaultPrimary : Color.vaultBorder, lineWidth: 1)
             )
         }

@@ -70,14 +70,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         window.contentViewController = controller
         window.title = String(localized: "JSON Vault", comment: "Vault window title")
-        // Hide native titlebar so the custom warm-dark one in VaultWindow takes over.
-        // We deliberately DO NOT set isMovableByWindowBackground — that would steal
-        // every click/drag from .draggable views (entries, etc.). The native
-        // titlebar drag region (top ~28px) is still active and visually coincides
-        // with our custom titlebar, so the window can still be moved from there.
+        // Hide native titlebar so the custom warm-dark one in VaultWindow takes
+        // over. Step M: the SwiftUI root paints an NSVisualEffectView background,
+        // so the NSWindow itself must be transparent (clear + non-opaque)
+        // otherwise it would draw an opaque layer in front of the vibrancy.
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        window.backgroundColor = .vaultBg
+        window.backgroundColor = .clear
+        window.isOpaque = false
         window.isReleasedWhenClosed = false
         window.center()
 

@@ -24,7 +24,8 @@ struct JSONTreeView: View {
                 treeScrollView
             }
         }
-        .background(Color.vaultBg)
+        // Transparent — let the pane's vibrancy show through.
+        .background(Color.clear)
         .onAppear {
             resetExpansion()
             indexDiff()
