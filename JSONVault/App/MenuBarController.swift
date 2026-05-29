@@ -136,6 +136,9 @@ final class MenuBarController {
             do {
                 try await storage.saveEntry(entry)
                 logger.info("Saved clipboard entry")
+                await MainActor.run {
+                    NotificationCenter.default.post(name: .vaultEntrySaved, object: nil)
+                }
             } catch {
                 logger.error("Clipboard save failed: \(error)")
             }

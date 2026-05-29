@@ -54,14 +54,14 @@ struct PopoverView: View {
             .textFieldStyle(.plain)
             .font(.system(size: 13, weight: .medium))
             .foregroundStyle(Color.vaultText)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
             .background(VisualEffect(material: .underPageBackground, blendingMode: .withinWindow))
             .overlay(
-                RoundedRectangle(cornerRadius: 5)
+                RoundedRectangle(cornerRadius: 10)
                     .strokeBorder(Color.vaultBorder, lineWidth: 1)
             )
-            .clipShape(RoundedRectangle(cornerRadius: 5))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
 
             statusPill
         }
@@ -144,19 +144,19 @@ struct PopoverView: View {
                         .allowsHitTesting(false)
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
             .frame(height: 140)
             .background(VisualEffect(material: .underPageBackground, blendingMode: .withinWindow))
             .overlay(
-                RoundedRectangle(cornerRadius: 6)
+                RoundedRectangle(cornerRadius: 10)
                     .strokeBorder(
                         editorFocused ? Color.vaultPrimary : Color.vaultBorder,
                         lineWidth: editorFocused ? 1.5 : 1
                     )
                     .animation(.easeInOut(duration: 0.15), value: editorFocused)
             )
-            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
             .padding(.horizontal, 14)
             .padding(.bottom, 8)
     }
@@ -172,10 +172,10 @@ struct PopoverView: View {
         }
         .background(VisualEffect(material: .underPageBackground, blendingMode: .withinWindow))
         .overlay(
-            RoundedRectangle(cornerRadius: 6)
+            RoundedRectangle(cornerRadius: 10)
                 .strokeBorder(Color.vaultBorder, lineWidth: 1)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
         .padding(.horizontal, 14)
         .padding(.bottom, 10)
         .frame(maxHeight: .infinity)
@@ -268,7 +268,6 @@ struct PopoverView: View {
                 .keyboardShortcut("k", modifiers: .command)
             Spacer(minLength: 0)
             OpenVaultButton()
-                .keyboardShortcut("o", modifiers: [.command, .shift])
             Spacer(minLength: 0)
             SaveButton(
                 confirmed: vm.saveConfirmed,

@@ -232,23 +232,27 @@ private struct TreeNodeRow: View {
                     .underline()
             }
             .buttonStyle(.plain)
+            // Native tooltip — shows the full URL when the user hovers the
+            // link, no custom preview window required.
+            .help(s)
         } else {
             Text("\"\(s)\"").foregroundStyle(Color.vaultRed)
         }
     }
 
     private var copyPathButton: some View {
+        // Icon only — no label text. The full JSONPath shows up via the
+        // tooltip and via what gets written to the clipboard on click.
         Button(action: onCopyPath) {
-            HStack(spacing: 3) {
-                Image(systemName: "doc.on.doc").font(.system(size: 9))
-                Text(node.path).font(.system(size: 9)).lineLimit(1)
-            }
-            .foregroundStyle(Color.vaultPrimary)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 2)
-            .background(Color.vaultBgCard, in: RoundedRectangle(cornerRadius: 3))
+            Image(systemName: "doc.on.doc")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(Color.vaultPrimary)
+                .padding(.horizontal, 5)
+                .padding(.vertical, 3)
+                .background(Color.vaultBgCard, in: RoundedRectangle(cornerRadius: 4))
         }
         .buttonStyle(.plain)
+        .help(node.path)
         .padding(.trailing, 8)
     }
 

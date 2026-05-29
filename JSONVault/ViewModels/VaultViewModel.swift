@@ -43,11 +43,37 @@ final class VaultViewModel {
     private let sessionKey = "jsonvault.session.v1"
     private var parseTaskA: Task<Void, Never>?
     private var parseTaskB: Task<Void, Never>?
+    @ObservationIgnored private var savedObserver: NSObjectProtocol?
 
     // MARK: - Init
 
     init(storage: VaultStorage? = try? VaultStorage()) {
         self.storage = storage
+        // Reload whenever a save lands on disk (popover Save, paste-and-save,
+        // duplicate, import). Keeps the sidebar in sync without manual refresh.
+        savedObserver = NotificationCenter.default.addObserver(
+            forName: .vaultEntrySaved,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in await self?.refreshEntries() }
+        }
+    }
+
+    deinit {
+        if let obs = savedObserver {
+            NotificationCenter.default.removeObserver(obs)
+        }
+    }
+
+    /// Reload entries from disk without disturbing the current selection.
+    func refreshEntries() async {
+        do {
+            entries = try await storage?.loadEntries() ?? []
+            updateFiltered()
+        } catch {
+            logger.error("refreshEntries failed: \(error)")
+        }
     }
 
     // MARK: - Load

@@ -4,11 +4,11 @@ import SwiftUI
 import os.log
 
 extension Notification.Name {
-    static let openVaultWindowRequested  = Notification.Name("JSONVault.openVaultWindowRequested")
-    /// Fired when the global ⌘⇧L hotkey (or whichever combo the user picked)
-    /// requests the popover to ingest the clipboard immediately. PopoverViewModel
-    /// listens and runs `pasteFromClipboard()` which kicks off the cleaner.
-    static let popoverAutoPasteRequested = Notification.Name("JSONVault.popoverAutoPasteRequested")
+    static let openVaultWindowRequested = Notification.Name("JSONVault.openVaultWindowRequested")
+    /// Posted after any save path writes a new entry to disk (popover Save,
+    /// pasteAndSave context menu, duplicate, import). VaultViewModel listens
+    /// and reloads its entry list so open windows always reflect storage.
+    static let vaultEntrySaved          = Notification.Name("JSONVault.vaultEntrySaved")
 }
 
 @MainActor
@@ -24,16 +24,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ThemeMode.restoreSaved()
         menuBarController = MenuBarController()
 
-        // Wire the two global Carbon hotkeys to their handlers. ⌃⌥⌘J toggles
-        // the popover. ⌘⇧L (or whichever combo the user picked in Settings)
-        // forces the popover open and triggers an auto-paste of the clipboard.
+        // Two global Carbon hotkeys: ⌘⇧J toggles the menu-bar popover from
+        // anywhere; ⌃⌘⇧J opens the main vault window from anywhere.
         let hotKeys = HotKeyService.shared
         hotKeys.onTogglePopover = { [weak self] in
             self?.menuBarController?.togglePopover()
         }
-        hotKeys.onAutoPaste = { [weak self] in
-            self?.menuBarController?.openPopoverIfNeeded()
-            NotificationCenter.default.post(name: .popoverAutoPasteRequested, object: nil)
+        hotKeys.onOpenVault = { [weak self] in
+            self?.openVaultWindow()
         }
 
         NotificationCenter.default.addObserver(
@@ -82,14 +80,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         window.contentViewController = controller
         window.title = String(localized: "JSON Vault", comment: "Vault window title")
-        // Hide native titlebar so the custom warm-dark one in VaultWindow takes
-        // over. Step M: the SwiftUI root paints an NSVisualEffectView background,
-        // so the NSWindow itself must be transparent (clear + non-opaque)
-        // otherwise it would draw an opaque layer in front of the vibrancy.
+        // Hide the native titlebar so the custom warm-dark one in VaultWindow
+        // takes over, but keep the window backed by an opaque surface so the
+        // traffic lights aren't sitting on a transparent void. Internal
+        // vibrancy materials (.titlebar, .sidebar, .headerView, etc.) still
+        // produce the translucent look between sections.
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        window.backgroundColor = .clear
-        window.isOpaque = false
+        window.backgroundColor = .vaultBgElev
         window.isReleasedWhenClosed = false
         window.center()
 

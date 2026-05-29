@@ -12,14 +12,6 @@ struct JSONVaultApp: App {
         Settings {
             SettingsView()
         }
-        .commands {
-            CommandGroup(after: .newItem) {
-                Button(String(localized: "Open Vault Window", comment: "Menu command")) {
-                    NotificationCenter.default.post(name: .openVaultWindowRequested, object: nil)
-                }
-                .keyboardShortcut("o", modifiers: [.command, .shift])
-            }
-        }
     }
 }
 
@@ -41,7 +33,6 @@ private struct SettingsView: View {
 
             // MARK: Keyboard shortcuts
             Section(String(localized: "Keyboard Shortcuts", comment: "Settings section title")) {
-                // Master switch
                 Toggle(isOn: Binding(
                     get: { hotKeys.globalEnabled },
                     set: { hotKeys.setGlobalEnabled($0) }
@@ -54,45 +45,35 @@ private struct SettingsView: View {
                     }
                 }
 
-                // Fixed hotkey — informational
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(String(localized: "Open popover", comment: "Settings row label"))
-                        Text(String(localized: "Toggles the menu-bar popover from any app.", comment: "Settings row hint"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Text("⌃⌥⌘J")
-                        .font(.system(.body, design: .monospaced))
-                        .foregroundStyle(hotKeys.globalEnabled ? .primary : .secondary)
-                }
+                hotkeyRow(
+                    label: String(localized: "Open popover", comment: "Settings row label"),
+                    hint: String(localized: "Toggles the menu-bar popover from any app.", comment: "Settings row hint"),
+                    keys: "⌘⇧J"
+                )
 
-                // Configurable auto-paste shortcut
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(String(localized: "Auto-paste from clipboard", comment: "Settings row label"))
-                        Text(String(localized: "Opens the popover and ingests the clipboard immediately.", comment: "Settings row hint"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Picker("", selection: Binding(
-                        get: { hotKeys.autoPasteCombo },
-                        set: { hotKeys.setAutoPasteCombo($0) }
-                    )) {
-                        ForEach(HotKeyService.AutoPasteCombo.allCases) { combo in
-                            Text(combo.displayLabel).tag(combo)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                    .frame(width: 90)
-                    .disabled(!hotKeys.globalEnabled)
-                }
+                hotkeyRow(
+                    label: String(localized: "Open vault", comment: "Settings row label"),
+                    hint: String(localized: "Brings the vault window forward from any app.", comment: "Settings row hint"),
+                    keys: "⌃⌘⇧J"
+                )
             }
         }
         .formStyle(.grouped)
-        .frame(width: 420, height: 340)
+        .frame(width: 420, height: 320)
+    }
+
+    private func hotkeyRow(label: String, hint: String, keys: String) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label)
+                Text(hint)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text(keys)
+                .font(.system(.body, design: .monospaced))
+                .foregroundStyle(hotKeys.globalEnabled ? .primary : .secondary)
+        }
     }
 }

@@ -40,29 +40,14 @@ final class PopoverViewModel {
 
     private let logger = Logger(subsystem: "com.raul.jsonvault", category: "PopoverViewModel")
     private var debounceTask: Task<Void, Never>?
-    private let storage: VaultStorage? = try? VaultStorage()
-    @ObservationIgnored private var autoPasteObserver: NSObjectProtocol?
-
-    init() {
-        // Listen for the global ⌘⇧L (or alt combo) auto-paste hotkey. We can
-        // be created before the popover is actually shown, so we install the
-        // observer at init time and tear it down in deinit.
-        autoPasteObserver = NotificationCenter.default.addObserver(
-            forName: .popoverAutoPasteRequested,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in self?.pasteFromClipboard() }
+    private let storage: VaultStorage? = {
+        do {
+            return try VaultStorage()
+        } catch {
+            NSLog("[JSONVault] PopoverViewModel storage init FAILED: %@", String(describing: error))
+            return nil
         }
-    }
-
-    deinit {
-        // autoPasteObserver is @ObservationIgnored and treated as nonisolated
-        // by the compiler; safe to read directly in deinit.
-        if let obs = autoPasteObserver {
-            NotificationCenter.default.removeObserver(obs)
-        }
-    }
+    }()
 
     // MARK: - Cleaning
 
@@ -175,7 +160,15 @@ final class PopoverViewModel {
     }
 
     func save() async {
-        guard !cleanedJSON.isEmpty, let value = parsedValue else { return }
+        NSLog("[JSONVault] PopoverViewModel.save() entry")
+        guard !cleanedJSON.isEmpty, let value = parsedValue else {
+            NSLog("[JSONVault] save aborted — cleanedJSON empty or parsedValue nil")
+            return
+        }
+        guard let storage else {
+            NSLog("[JSONVault] save aborted — storage is nil")
+            return
+        }
         let entryTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let entry = Entry(
             title: entryTitle.isEmpty ? String(localized: "Untitled", comment: "Default entry title") : entryTitle,
@@ -183,12 +176,16 @@ final class PopoverViewModel {
             rawValue: value
         )
         do {
-            try await storage?.saveEntry(entry)
-            logger.info("Saved entry: \(entry.title)")
+            try await storage.saveEntry(entry)
+            NSLog("[JSONVault] save() committed entry id=%@", entry.id.uuidString)
+            // Tell any open VaultViewModel to reload from disk so newly saved
+            // entries show up without the user having to reopen the window.
+            NotificationCenter.default.post(name: .vaultEntrySaved, object: nil)
             saveConfirmed = true
             try? await Task.sleep(for: .milliseconds(1500))
             saveConfirmed = false
         } catch {
+            NSLog("[JSONVault] save() FAILED: %@", String(describing: error))
             logger.error("Save failed: \(error)")
         }
     }

@@ -218,14 +218,14 @@ private struct SidebarView: View {
             .font(.system(size: 12))
             .foregroundStyle(Color.vaultText)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
         .background(VisualEffect(material: .underPageBackground, blendingMode: .withinWindow))
         .overlay(
-            RoundedRectangle(cornerRadius: 5)
+            RoundedRectangle(cornerRadius: 10)
                 .strokeBorder(Color.vaultBorder, lineWidth: 1)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 5))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
         .padding(10)
     }
 

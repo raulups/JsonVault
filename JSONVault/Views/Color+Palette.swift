@@ -134,11 +134,19 @@ extension Color {
 // MARK: - AppKit bridge
 
 extension NSColor {
-    /// Dynamic background for the vault NSWindow. Resolves via NSAppearance at
-    /// draw time so the window auto-updates when NSApp.appearance changes.
     static let vaultBg: NSColor = NSColor(name: nil) { appearance in
         let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         return NSColor(vaultHex: isDark ? "#14110E" : "#F5F0E8")
+    }
+
+    /// Solid window backing used so traffic-light buttons and the resize
+    /// chrome don't float over a transparent void. Internal vibrancy layers
+    /// (titlebar, sidebar, headerView, underPageBackground, menu) still produce
+    /// the translucent look — only the underWindowBackground material is
+    /// muted because the window itself is opaque now.
+    static let vaultBgElev: NSColor = NSColor(name: nil) { appearance in
+        let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        return NSColor(vaultHex: isDark ? "#1A1612" : "#EDE6D8")
     }
 
     convenience init(vaultHex hex: String) {
