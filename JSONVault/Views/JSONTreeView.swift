@@ -1,19 +1,26 @@
-// JSONTreeView — Step H. Warm-dark tree with Step H value semantics:
-// keys .vaultGreen, strings .vaultRed, numbers .vaultPurple, bools .vaultCyan,
-// null .vaultTextFaint, brackets/punctuation .vaultPrimary. Spring-animated
-// disclosure, per-row hover, O(1) diff lookup.
+// JSONTreeView — Step P. Receives expandedPaths via Binding from PaneView so
+// each pane keeps its own expansion state. Copy-on-hover now copies the VALUE
+// (raw string, number, bool, or pretty-printed subtree); copy PATH is a
+// right-click context menu action. Row HStack is .top-aligned so multi-line
+// values don't push the key label off-center. Pane B uses a chunkier diff
+// highlight (3px left bar + tinted background) for instant scanability.
 import SwiftUI
 import AppKit
 
+enum PaneRole: Sendable { case a, b }
+
 struct JSONTreeView: View {
-    /// Pre-built tree, owned by VaultViewModel / PopoverViewModel. JSONTreeView
-    /// just renders — the heavy `JSONTreeBuilder.build` already ran off-actor.
     let root: JSONNode?
     let diffResult: DiffResult?
     let searchQuery: String
-    let onPathCopy: (String) -> Void
+    let paneRole: PaneRole
+    @Binding var expandedPaths: Set<String>
+    /// Receives the pretty-printed VALUE for the node (string without quotes
+    /// for leaves; serialized subtree for objects/arrays).
+    let onCopyValue: (JSONNode) -> Void
+    /// Receives the JSONPath. Surfaced via right-click context menu.
+    let onCopyPath:  (String) -> Void
 
-    @State private var expandedPaths: Set<String> = []
     @State private var diffIndex: [String: DiffChange.Kind] = [:]
 
     var body: some View {
@@ -24,22 +31,11 @@ struct JSONTreeView: View {
                 treeScrollView
             }
         }
-        // Transparent — let the pane's vibrancy show through.
         .background(Color.clear)
-        .onAppear {
-            resetExpansion()
-            indexDiff()
-        }
-        .onChange(of: root?.path) { _, _ in resetExpansion() }
+        .onAppear { indexDiff() }
         .onChange(of: diffResult) { _, _ in indexDiff() }
         .onChange(of: searchQuery) { _, q in
             if !q.isEmpty { autoExpandForSearch(q) }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .vaultTreeExpandAll)) { _ in
-            expandAll()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .vaultTreeCollapseAll)) { _ in
-            expandedPaths.removeAll()
         }
     }
 
@@ -59,8 +55,10 @@ struct JSONTreeView: View {
                         isExpanded: expandedPaths.contains(node.path),
                         searchQuery: searchQuery,
                         diffKind: diffIndex[node.path],
+                        paneRole: paneRole,
                         onToggle: { toggleExpand(node) },
-                        onCopyPath: { onPathCopy(node.path) }
+                        onCopyValue: { onCopyValue(node) },
+                        onCopyPath: { onCopyPath(node.path) }
                     )
                 }
             }
@@ -76,14 +74,6 @@ struct JSONTreeView: View {
     }
 
     // MARK: - Mutations
-
-    private func resetExpansion() {
-        guard let root else {
-            expandedPaths = []
-            return
-        }
-        expandedPaths = JSONTreeBuilder.allContainerPaths(root)
-    }
 
     private func indexDiff() {
         guard let result = diffResult else {
@@ -102,11 +92,6 @@ struct JSONTreeView: View {
         } else {
             expandedPaths.insert(node.path)
         }
-    }
-
-    private func expandAll() {
-        guard let root else { return }
-        expandedPaths = JSONTreeBuilder.allContainerPaths(root)
     }
 
     private func autoExpandForSearch(_ query: String) {
@@ -142,27 +127,42 @@ private struct TreeNodeRow: View {
     let isExpanded: Bool
     let searchQuery: String
     let diffKind: DiffChange.Kind?
+    let paneRole: PaneRole
     let onToggle: () -> Void
+    let onCopyValue: () -> Void
     let onCopyPath: () -> Void
 
     @State private var isHovered = false
 
     var body: some View {
-        HStack(spacing: 4) {
+        // .top alignment so multi-line string values don't drag the "key:"
+        // label down to the geometric center of the row.
+        HStack(alignment: .top, spacing: 4) {
             indentation
             disclosureButton
             keyLabel
             valueLabel
             Spacer(minLength: 0)
-            if isHovered { copyPathButton }
+            if isHovered { copyValueButton }
         }
         .font(.system(.body, design: .monospaced))
         .padding(.vertical, 2)
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(rowBackgroundColor)
+        .background(rowBackground)
+        .overlay(alignment: .leading) {
+            if paneRole == .b, let kind = diffKind {
+                Rectangle()
+                    .fill(diffAccentColor(for: kind))
+                    .frame(width: 3)
+            }
+        }
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
+        .contextMenu {
+            Button(String(localized: "Copy value", comment: "Tree row context menu")) { onCopyValue() }
+            Button(String(localized: "Copy path",  comment: "Tree row context menu")) { onCopyPath() }
+        }
     }
 
     // MARK: Row parts
@@ -232,18 +232,14 @@ private struct TreeNodeRow: View {
                     .underline()
             }
             .buttonStyle(.plain)
-            // Native tooltip — shows the full URL when the user hovers the
-            // link, no custom preview window required.
             .help(s)
         } else {
             Text("\"\(s)\"").foregroundStyle(Color.vaultRed)
         }
     }
 
-    private var copyPathButton: some View {
-        // Icon only — no label text. The full JSONPath shows up via the
-        // tooltip and via what gets written to the clipboard on click.
-        Button(action: onCopyPath) {
+    private var copyValueButton: some View {
+        Button(action: onCopyValue) {
             Image(systemName: "doc.on.doc")
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(Color.vaultPrimary)
@@ -252,23 +248,43 @@ private struct TreeNodeRow: View {
                 .background(Color.vaultBgCard, in: RoundedRectangle(cornerRadius: 4))
         }
         .buttonStyle(.plain)
-        .help(node.path)
+        .help(String(localized: "Copy value", comment: "Tree copy tooltip"))
         .padding(.trailing, 8)
     }
 
-    // MARK: Background
+    // MARK: Background / diff styling
 
-    private var rowBackgroundColor: Color {
+    @ViewBuilder
+    private var rowBackground: some View {
         if let kind = diffKind {
-            switch kind {
-            case .added:   return Color.vaultGreen.opacity(0.18)
-            case .removed: return Color.vaultRed.opacity(0.18)
-            case .changed: return Color.vaultPrimary.opacity(0.18)
+            switch paneRole {
+            case .a:
+                // Pane A keeps the subtle tints — it's the "baseline" view.
+                switch kind {
+                case .added:   Color.vaultGreen.opacity(0.18)
+                case .removed: Color.vaultRed.opacity(0.18)
+                case .changed: Color.vaultPrimary.opacity(0.18)
+                }
+            case .b:
+                // Pane B gets a slightly stronger fill that pairs with the
+                // 3px left bar drawn in the overlay.
+                diffAccentColor(for: kind).opacity(0.10)
             }
+        } else if isMatchingSearch {
+            Color.vaultPrimary.opacity(0.25)
+        } else if isHovered {
+            Color.vaultBgCard
+        } else {
+            Color.clear
         }
-        if isMatchingSearch { return Color.vaultPrimary.opacity(0.25) }
-        if isHovered { return Color.vaultBgCard }
-        return Color.clear
+    }
+
+    private func diffAccentColor(for kind: DiffChange.Kind) -> Color {
+        switch kind {
+        case .added:   return Color.vaultGreen
+        case .removed: return Color.vaultRed
+        case .changed: return Color.vaultPrimary
+        }
     }
 
     private var isMatchingSearch: Bool {
@@ -277,5 +293,41 @@ private struct TreeNodeRow: View {
         if node.key?.lowercased().contains(lower) == true { return true }
         if case .string(let s) = node.value, s.lowercased().contains(lower) { return true }
         return false
+    }
+}
+
+// MARK: - JSONValue → copyable string
+
+extension JSONNode {
+    /// String to write to the pasteboard when the user copies this node's value.
+    /// Leaves return their raw representation (string WITHOUT quotes); arrays
+    /// and objects return a pretty-printed JSON subtree.
+    func copyableValueString() -> String {
+        switch value {
+        case .null:           return "null"
+        case .bool(let b):    return b ? "true" : "false"
+        case .integer(let n): return String(n)
+        case .double(let d):  return d.formatted()
+        case .string(let s):  return s
+        case .array, .object:
+            let any = JSONNode.anyValue(from: value)
+            if let data = try? JSONSerialization.data(withJSONObject: any, options: [.prettyPrinted]),
+               let str = String(data: data, encoding: .utf8) {
+                return str
+            }
+            return ""
+        }
+    }
+
+    private static func anyValue(from value: JSONValue) -> Any {
+        switch value {
+        case .null:            return NSNull()
+        case .bool(let b):     return b
+        case .integer(let n):  return n
+        case .double(let d):   return d
+        case .string(let s):   return s
+        case .array(let arr):  return arr.map { anyValue(from: $0) }
+        case .object(let obj): return obj.mapValues { anyValue(from: $0) }
+        }
     }
 }

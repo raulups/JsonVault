@@ -335,6 +335,7 @@ private struct DetailView: View {
                 onDelete: { Task { if let e = vm.selectedEntryA { await vm.deleteEntry(e) } } },
                 onClose: { vm.closePaneA() },
                 diffResult: vm.hasPaneB ? vm.diffResult : nil,
+                paneRole: .a,
                 onDropEntry: { vm.selectEntryA($0) },
                 onDropEntryToCompare: vm.hasPaneB ? nil : { vm.selectEntryB($0) }
             )
@@ -351,6 +352,7 @@ private struct DetailView: View {
                     onDelete: { Task { if let e = vm.selectedEntryB { await vm.deleteEntry(e) } } },
                     onClose: { vm.closePaneB() },
                     diffResult: vm.diffResult,
+                    paneRole: .b,
                     onDropEntry: { vm.selectEntryB($0) },
                     onDropEntryToCompare: nil
                 )

@@ -115,7 +115,24 @@ struct EntryRowView: View {
                : String(localized: "Star", comment: "Context menu")) { onToggleStar() }
         Button(String(localized: "Duplicate", comment: "Context menu")) { onDuplicate() }
         Divider()
-        Button(String(localized: "Delete", comment: "Context menu"), role: .destructive) { onDelete() }
+        Button(String(localized: "Delete", comment: "Context menu"), role: .destructive) {
+            confirmDelete()
+        }
+    }
+
+    private func confirmDelete() {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Delete entry?", comment: "Delete confirmation title")
+        alert.informativeText = String(
+            format: String(localized: "\u{201C}%@\u{201D} will be permanently removed from the vault.",
+                           comment: "Delete confirmation message"),
+            entry.title
+        )
+        let deleteBtn = alert.addButton(withTitle: String(localized: "Delete", comment: "Delete button"))
+        alert.addButton(withTitle: String(localized: "Cancel", comment: "Cancel button"))
+        deleteBtn.hasDestructiveAction = true
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        onDelete()
     }
 
     // MARK: - Helpers
