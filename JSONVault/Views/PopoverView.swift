@@ -15,10 +15,14 @@ struct PopoverView: View {
             bottomBar
         }
         .frame(width: 460, height: 600)
-        // Whole-popover vibrancy. Material .popover is what Spotlight / Raycast
-        // use — translucent, blends with whatever sits behind the popover.
         .background(VisualEffect(material: .popover, blendingMode: .behindWindow))
         .onAppear { vm.pasteFromClipboard() }
+        // Every time the menu-bar popover is shown (hotkey, status item click,
+        // context menu) MenuBarController posts this notification. We re-ingest
+        // the clipboard on every show, not just the first.
+        .onReceive(NotificationCenter.default.publisher(for: .popoverDidShow)) { _ in
+            vm.pasteFromClipboard()
+        }
     }
 
     // MARK: Titlebar (44px)
@@ -127,38 +131,39 @@ struct PopoverView: View {
     // this the caret rendered above the placeholder text.
 
     private var editorSection: some View {
-        TextEditor(text: $vm.rawInput)
-            .focused($editorFocused)
-            .font(.system(size: 12, design: .monospaced))
-            .foregroundStyle(Color.vaultText)
-            .scrollContentBackground(.hidden)
-            .lineSpacing(0)
-            .overlay(alignment: .topLeading) {
-                if vm.rawInput.isEmpty {
-                    Text(String(localized: "Paste or type JSON…", comment: "Input placeholder"))
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(Color.vaultTextFaint)
-                        .lineSpacing(0)
-                        .padding(.leading, 5)
-                        .padding(.top, 8)
-                        .allowsHitTesting(false)
-                }
+        // ZStack approach per Step O: placeholder and TextEditor share the same
+        // top-leading origin so the caret aligns with the placeholder's first
+        // glyph instead of floating above it.
+        ZStack(alignment: .topLeading) {
+            if vm.rawInput.isEmpty {
+                Text(String(localized: "Paste or type JSON…", comment: "Input placeholder"))
+                    .foregroundColor(Color.vaultTextFaint)
+                    .font(.system(size: 12, design: .monospaced))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 8)
+                    .allowsHitTesting(false)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .frame(height: 140)
-            .background(VisualEffect(material: .underPageBackground, blendingMode: .withinWindow))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10)
-                    .strokeBorder(
-                        editorFocused ? Color.vaultPrimary : Color.vaultBorder,
-                        lineWidth: editorFocused ? 1.5 : 1
-                    )
-                    .animation(.easeInOut(duration: 0.15), value: editorFocused)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .padding(.horizontal, 14)
-            .padding(.bottom, 8)
+            TextEditor(text: $vm.rawInput)
+                .focused($editorFocused)
+                .font(.system(size: 12, design: .monospaced))
+                .foregroundStyle(Color.vaultText)
+                .scrollContentBackground(.hidden)
+                .background(.clear)
+                .padding(4)
+        }
+        .frame(height: 140)
+        .background(VisualEffect(material: .underPageBackground, blendingMode: .withinWindow))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10)
+                .strokeBorder(
+                    editorFocused ? Color.vaultPrimary : Color.vaultBorder,
+                    lineWidth: editorFocused ? 1.5 : 1
+                )
+                .animation(.easeInOut(duration: 0.15), value: editorFocused)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .padding(.horizontal, 14)
+        .padding(.bottom, 8)
     }
 
     // MARK: Preview

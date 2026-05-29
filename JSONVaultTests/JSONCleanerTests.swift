@@ -174,4 +174,69 @@ final class JSONCleanerTests: XCTestCase {
         assertValidJSON(result.cleaned)
         XCTAssertTrue(result.cleaned.contains("\"total\""))
     }
+
+    // MARK: - 14. Firebase HTTP response with malformed wrapper
+
+    /// `[403 Forbidden: {...}]` — the outer brackets aren't valid JSON
+    /// (`403` isn't a string), so the universal extractor must walk past the
+    /// outer `[` and find the inner `{ ... }` object instead.
+    func testFirebaseHTTPResponseExtraction() {
+        let raw = "HTTP response: [403 Forbidden: {\"error\":{\"code\":403,\"message\":\"Permission denied\"}}]"
+        let result = clean(raw)
+        XCTAssertTrue(result.ok, "error: \(result.error ?? "none")")
+        assertValidJSON(result.cleaned)
+        XCTAssertTrue(result.cleaned.contains("\"Permission denied\""),
+                      "Inner JSON object not extracted. Got: \(result.cleaned)")
+        XCTAssertTrue(result.transforms.contains("extracted_json"))
+    }
+
+    // MARK: - 15. Already clean JSON applies zero transforms
+
+    func testAlreadyCleanJSONHasNoTransforms() {
+        let raw = #"{"hello":"world"}"#
+        let result = clean(raw)
+        XCTAssertTrue(result.ok)
+        XCTAssertTrue(result.transforms.isEmpty,
+                      "Expected no transforms for clean JSON, got: \(result.transforms)")
+        assertValidJSON(result.cleaned)
+    }
+
+    // MARK: - 16. JSON buried deep inside arbitrary noise
+
+    func testJSONBuriedInArbitraryNoise() {
+        let raw = """
+        === diagnostic dump ===
+        node-1234 ready
+        payload follows ↓↓↓
+        {"id":42,"events":["a","b","c"]}
+        end of dump
+        """
+        let result = clean(raw)
+        XCTAssertTrue(result.ok, "error: \(result.error ?? "none")")
+        assertValidJSON(result.cleaned)
+        XCTAssertTrue(result.cleaned.contains("\"events\""))
+        XCTAssertTrue(result.transforms.contains("extracted_json"))
+    }
+
+    // MARK: - 17. No JSON anywhere → explicit error
+
+    func testNoJSONAnywhereReturnsError() {
+        let result = clean("just some logs, nothing to extract here at all")
+        XCTAssertFalse(result.ok)
+        XCTAssertNotNil(result.error)
+    }
+
+    // MARK: - 18. Longest valid candidate wins
+
+    /// When the input contains multiple parseable substrings, the cleaner
+    /// returns the longest one — i.e. the outermost object the user most
+    /// likely cared about.
+    func testLongestCandidateWins() {
+        let raw = #"prefix {"a":1} middle {"outer":{"inner":true,"nums":[1,2,3]}} tail"#
+        let result = clean(raw)
+        XCTAssertTrue(result.ok, "error: \(result.error ?? "none")")
+        assertValidJSON(result.cleaned)
+        XCTAssertTrue(result.cleaned.contains("\"outer\""),
+                      "Expected outer object, got: \(result.cleaned)")
+    }
 }

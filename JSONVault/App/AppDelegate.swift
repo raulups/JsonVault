@@ -9,6 +9,10 @@ extension Notification.Name {
     /// pasteAndSave context menu, duplicate, import). VaultViewModel listens
     /// and reloads its entry list so open windows always reflect storage.
     static let vaultEntrySaved          = Notification.Name("JSONVault.vaultEntrySaved")
+    /// Posted every time the menu-bar popover becomes visible (hotkey, status
+    /// item click, context menu). PopoverView listens and re-ingests the
+    /// clipboard so a fresh paste is always ready when the user opens it.
+    static let popoverDidShow           = Notification.Name("JSONVault.popoverDidShow")
 }
 
 @MainActor
