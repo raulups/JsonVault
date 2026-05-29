@@ -119,38 +119,46 @@ struct PopoverView: View {
     }
 
     // MARK: TextEditor with focus ring
+    //
+    // The placeholder lives inside the TextEditor's own overlay so its origin
+    // is the editor's frame, not the surrounding ZStack. The (+5, +8) offset
+    // matches NSTextView's default `textContainerInset` on macOS — that's the
+    // gap between the text-view's bounds and the first glyph baseline. Without
+    // this the caret rendered above the placeholder text.
 
     private var editorSection: some View {
-        ZStack(alignment: .topLeading) {
-            if vm.rawInput.isEmpty {
-                Text(String(localized: "Paste or type JSON…", comment: "Input placeholder"))
-                    .font(.system(size: 12, design: .monospaced))
-                    .foregroundStyle(Color.vaultTextFaint)
-                    .padding(.horizontal, 12)
-                    .padding(.top, 10)
-                    .allowsHitTesting(false)
+        TextEditor(text: $vm.rawInput)
+            .focused($editorFocused)
+            .font(.system(size: 12, design: .monospaced))
+            .foregroundStyle(Color.vaultText)
+            .scrollContentBackground(.hidden)
+            .lineSpacing(0)
+            .overlay(alignment: .topLeading) {
+                if vm.rawInput.isEmpty {
+                    Text(String(localized: "Paste or type JSON…", comment: "Input placeholder"))
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(Color.vaultTextFaint)
+                        .lineSpacing(0)
+                        .padding(.leading, 5)
+                        .padding(.top, 8)
+                        .allowsHitTesting(false)
+                }
             }
-            TextEditor(text: $vm.rawInput)
-                .focused($editorFocused)
-                .font(.system(size: 12, design: .monospaced))
-                .foregroundStyle(Color.vaultText)
-                .scrollContentBackground(.hidden)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-        }
-        .frame(height: 140)
-        .background(VisualEffect(material: .underPageBackground, blendingMode: .withinWindow))
-        .overlay(
-            RoundedRectangle(cornerRadius: 6)
-                .strokeBorder(
-                    editorFocused ? Color.vaultPrimary : Color.vaultBorder,
-                    lineWidth: editorFocused ? 1.5 : 1
-                )
-                .animation(.easeInOut(duration: 0.15), value: editorFocused)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 6))
-        .padding(.horizontal, 14)
-        .padding(.bottom, 8)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+            .frame(height: 140)
+            .background(VisualEffect(material: .underPageBackground, blendingMode: .withinWindow))
+            .overlay(
+                RoundedRectangle(cornerRadius: 6)
+                    .strokeBorder(
+                        editorFocused ? Color.vaultPrimary : Color.vaultBorder,
+                        lineWidth: editorFocused ? 1.5 : 1
+                    )
+                    .animation(.easeInOut(duration: 0.15), value: editorFocused)
+            )
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .padding(.horizontal, 14)
+            .padding(.bottom, 8)
     }
 
     // MARK: Preview

@@ -41,6 +41,28 @@ final class PopoverViewModel {
     private let logger = Logger(subsystem: "com.raul.jsonvault", category: "PopoverViewModel")
     private var debounceTask: Task<Void, Never>?
     private let storage: VaultStorage? = try? VaultStorage()
+    @ObservationIgnored private var autoPasteObserver: NSObjectProtocol?
+
+    init() {
+        // Listen for the global ⌘⇧L (or alt combo) auto-paste hotkey. We can
+        // be created before the popover is actually shown, so we install the
+        // observer at init time and tear it down in deinit.
+        autoPasteObserver = NotificationCenter.default.addObserver(
+            forName: .popoverAutoPasteRequested,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.pasteFromClipboard() }
+        }
+    }
+
+    deinit {
+        // autoPasteObserver is @ObservationIgnored and treated as nonisolated
+        // by the compiler; safe to read directly in deinit.
+        if let obs = autoPasteObserver {
+            NotificationCenter.default.removeObserver(obs)
+        }
+    }
 
     // MARK: - Cleaning
 
@@ -174,5 +196,10 @@ final class PopoverViewModel {
     func pasteFromClipboard() {
         guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else { return }
         rawInput = text
+        // Force the cleaner to run immediately rather than wait the 180ms
+        // debounce — the user explicitly invoked auto-paste from outside.
+        debounceTask?.cancel()
+        runClean()
+        isCleaning = false
     }
 }

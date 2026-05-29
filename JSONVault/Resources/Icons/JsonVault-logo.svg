@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <clipPath id="squircle-clip">
+      <path d="M512,0 C840,0 1024,184 1024,512 C1024,840 840,1024 512,1024 C184,1024 0,840 0,512 C0,184 184,0 512,0 Z"></path>
+    </clipPath>
+    <radialGradient id="bg-glow" cx="50%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.06"></stop>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"></stop>
+    </radialGradient>
+  </defs>
+  <g clip-path="url(#squircle-clip)">
+    <rect width="1024" height="1024" fill="#191512"></rect>
+    <rect width="1024" height="1024" fill="url(#bg-glow)"></rect>
+    
+    <path d="M 420 252 C 360 252, 320 282, 320 350 L 320 432 C 320 477, 300 497, 252 512 C 300 527, 320 547, 320 592 L 320 674 C 320 742, 360 772, 420 772" fill="none" stroke="#F2B33D" stroke-width="86" stroke-linecap="round" stroke-linejoin="round"></path>
+    
+    <path d="M 604 252 C 664 252, 704 282, 704 350 L 704 432 C 704 477, 724 497, 772 512 C 724 527, 704 547, 704 592 L 704 674 C 704 742, 664 772, 604 772" fill="none" stroke="#F2B33D" stroke-width="86" stroke-linecap="round" stroke-linejoin="round"></path>
+    
+    <circle cx="870" cy="870" r="16" fill="#C98A1F"></circle>
+  </g>
+  
+  <path d="M512,3 C839,3 1021,185 1021,512 C1021,839 839,1021 512,1021 C185,1021 3,839 3,512 C3,185 185,3 512,3 Z" fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="5"></path>
+</svg>

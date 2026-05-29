@@ -73,6 +73,16 @@ final class MenuBarController {
         guard let button = statusItem.button else { return }
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// Force-shows the popover (no toggle). Used by the ⌘⇧L global hotkey so a
+    /// second press while the popover is already open still re-ingests the
+    /// clipboard instead of dismissing the window.
+    func openPopoverIfNeeded() {
+        if !popover.isShown { openPopover() }
+        else { popover.contentViewController?.view.window?.makeKey() }
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     func closePopover() {

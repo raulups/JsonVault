@@ -4,7 +4,11 @@ import SwiftUI
 import os.log
 
 extension Notification.Name {
-    static let openVaultWindowRequested = Notification.Name("JSONVault.openVaultWindowRequested")
+    static let openVaultWindowRequested  = Notification.Name("JSONVault.openVaultWindowRequested")
+    /// Fired when the global ⌘⇧L hotkey (or whichever combo the user picked)
+    /// requests the popover to ingest the clipboard immediately. PopoverViewModel
+    /// listens and runs `pasteFromClipboard()` which kicks off the cleaner.
+    static let popoverAutoPasteRequested = Notification.Name("JSONVault.popoverAutoPasteRequested")
 }
 
 @MainActor
@@ -12,7 +16,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let logger = Logger(subsystem: "com.raul.jsonvault", category: "AppDelegate")
     var menuBarController: MenuBarController?
     private var vaultWindow: NSWindow?
-    private var hotKeyService: HotKeyService?
     private var windowDelegateProxy: VaultWindowDelegateProxy?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -20,10 +23,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         logger.info("JSON Vault launched")
         ThemeMode.restoreSaved()
         menuBarController = MenuBarController()
-        hotKeyService = HotKeyService()
-        hotKeyService?.onFire = { [weak self] in
+
+        // Wire the two global Carbon hotkeys to their handlers. ⌃⌥⌘J toggles
+        // the popover. ⌘⇧L (or whichever combo the user picked in Settings)
+        // forces the popover open and triggers an auto-paste of the clipboard.
+        let hotKeys = HotKeyService.shared
+        hotKeys.onTogglePopover = { [weak self] in
             self?.menuBarController?.togglePopover()
         }
+        hotKeys.onAutoPaste = { [weak self] in
+            self?.menuBarController?.openPopoverIfNeeded()
+            NotificationCenter.default.post(name: .popoverAutoPasteRequested, object: nil)
+        }
+
         NotificationCenter.default.addObserver(
             forName: .openVaultWindowRequested,
             object: nil,

@@ -69,18 +69,30 @@ final class VaultViewModel {
     // MARK: - Selection
 
     func selectEntryA(_ entry: Entry) {
+        // Reset stale state FIRST so SwiftUI's next render pass shows the
+        // skeleton immediately with the new entry's header. If we set the
+        // entry first, the pane briefly renders the OLD cached tree under the
+        // NEW entry which is jarring and forces SwiftUI to lay out twice.
+        parseTaskA?.cancel()
+        cachedTreeA = nil
+        isParsingA = true
         selectedEntryA = entry
+        scheduleParseA(for: entry)
+        // Diff + session persist are non-visual, run them after the visual
+        // state is already committed.
         recomputeDiff()
         persistSession()
-        scheduleParseA(for: entry)
     }
 
     func selectEntryB(_ entry: Entry) {
+        parseTaskB?.cancel()
+        cachedTreeB = nil
+        isParsingB = true
         selectedEntryB = entry
         compareMode = true
+        scheduleParseB(for: entry)
         recomputeDiff()
         persistSession()
-        scheduleParseB(for: entry)
     }
 
     func toggleCompare() {
@@ -121,10 +133,12 @@ final class VaultViewModel {
 
     // MARK: - Async tree parsing
 
+    // Note: callers (selectEntryA/B, restoreSession) handle the "clear + set
+    // loading" prelude themselves so the UI reflects the loading state in the
+    // same render pass that switches the entry. These methods only kick off
+    // the background build.
+
     private func scheduleParseA(for entry: Entry) {
-        parseTaskA?.cancel()
-        cachedTreeA = nil
-        isParsingA = true
         let entryID = entry.id
         let value = entry.rawValue
         parseTaskA = Task { [weak self] in
@@ -140,9 +154,6 @@ final class VaultViewModel {
     }
 
     private func scheduleParseB(for entry: Entry) {
-        parseTaskB?.cancel()
-        cachedTreeB = nil
-        isParsingB = true
         let entryID = entry.id
         let value = entry.rawValue
         parseTaskB = Task { [weak self] in
@@ -292,11 +303,13 @@ final class VaultViewModel {
         guard let dict = UserDefaults.standard.dictionary(forKey: sessionKey) as? [String: String] else { return }
         if let idStr = dict["a"], let id = UUID(uuidString: idStr),
            let entry = entries.first(where: { $0.id == id }) {
+            isParsingA = true
             selectedEntryA = entry
             scheduleParseA(for: entry)
         }
         if let idStr = dict["b"], let id = UUID(uuidString: idStr),
            let entry = entries.first(where: { $0.id == id }) {
+            isParsingB = true
             selectedEntryB = entry
             scheduleParseB(for: entry)
         }
