@@ -96,10 +96,38 @@ struct PaneView: View {
         }
     }
 
-    // MARK: - Header (48px)
+    // MARK: - Header (48px, adaptive)
+    //
+    // GeometryReader picks one of three layouts at the actual header width.
+    // The split points (220 / 420 px) leave enough room in wide mode for the
+    // title + metadata badges + all six toolbar buttons, fall back to a
+    // metadata-free icon row in mid, and collapse everything into an
+    // ellipsis Menu in narrow.
 
     private func paneHeader(entry: Entry) -> some View {
-        HStack(spacing: 8) {
+        GeometryReader { geo in
+            Group {
+                if geo.size.width > 420 {
+                    wideHeaderContent(entry: entry)
+                } else if geo.size.width > 220 {
+                    midHeaderContent(entry: entry)
+                } else {
+                    narrowHeaderContent(entry: entry)
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(height: 48)
+        .background(VisualEffect(material: .headerView, blendingMode: .withinWindow))
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Color.vaultBorder).frame(height: 1)
+        }
+    }
+
+    @ViewBuilder
+    private func wideHeaderContent(entry: Entry) -> some View {
+        HStack(spacing: 6) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(entry.title)
                     .font(.system(size: 13, weight: .semibold))
@@ -112,45 +140,175 @@ struct PaneView: View {
                         .foregroundStyle(Color.vaultTextFaint)
                 }
             }
-
             Spacer()
+            searchToggleButton
+            collapseAllButton
+            expandAllButton
+            ToggleRawButton(rawMode: rawMode, action: { toggleRawMode(for: entry) })
+            DeletePaneButton { confirmDelete(entry: entry) }
+            ClosePaneButton(action: onClose)
+        }
+    }
 
-            PaneHeaderIconButton(
+    @ViewBuilder
+    private func midHeaderContent(entry: Entry) -> some View {
+        HStack(spacing: 4) {
+            Text(entry.title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.vaultText)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Spacer(minLength: 4)
+            CompactPaneHeaderIconButton(
                 systemName: showSearch ? "xmark.circle.fill" : "magnifyingglass",
                 isActive: showSearch
             ) {
                 withAnimation(.easeInOut(duration: 0.15)) { showSearch.toggle() }
                 if !showSearch { searchQuery = "" }
             }
-            .keyboardShortcut("f", modifiers: .command)
             .help(String(localized: "Search JSON (⌘F)", comment: "Pane search tooltip"))
-
-            PaneHeaderIconButton(
+            CompactPaneHeaderIconButton(
                 systemName: "arrow.down.right.and.arrow.up.left",
                 isActive: false,
                 action: collapseAllInCurrentTree
             )
             .help(String(localized: "Collapse all", comment: "Pane collapse tooltip"))
-
-            PaneHeaderIconButton(
+            CompactPaneHeaderIconButton(
                 systemName: "arrow.up.left.and.arrow.down.right",
                 isActive: false,
                 action: expandAllInCurrentTree
             )
             .help(String(localized: "Expand all", comment: "Pane expand tooltip"))
-
-            ToggleRawButton(rawMode: rawMode, action: { toggleRawMode(for: entry) })
-
-            DeletePaneButton { confirmDelete(entry: entry) }
-
-            ClosePaneButton(action: onClose)
+            CompactPaneHeaderIconButton(
+                systemName: rawMode ? "list.bullet.indent" : "doc.plaintext",
+                isActive: rawMode
+            ) {
+                toggleRawMode(for: entry)
+            }
+            .help(rawMode
+                  ? String(localized: "Switch to tree", comment: "Toggle raw → tree tooltip")
+                  : String(localized: "Switch to raw",  comment: "Toggle tree → raw tooltip"))
+            CompactPaneHeaderIconButton(
+                systemName: "trash",
+                isActive: false,
+                action: { confirmDelete(entry: entry) },
+                accent: .vaultRed
+            )
+            .help(String(localized: "Delete entry", comment: "Pane delete tooltip"))
+            CompactPaneHeaderIconButton(
+                systemName: "xmark",
+                isActive: false,
+                action: onClose
+            )
+            .help(String(localized: "Close pane", comment: "Pane close tooltip"))
         }
-        .padding(.horizontal, 14)
-        .frame(height: 48)
-        .background(VisualEffect(material: .headerView, blendingMode: .withinWindow))
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(Color.vaultBorder).frame(height: 1)
+    }
+
+    @ViewBuilder
+    private func narrowHeaderContent(entry: Entry) -> some View {
+        HStack(spacing: 4) {
+            Text(entry.title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.vaultText)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: 80, alignment: .leading)
+            Spacer(minLength: 4)
+            overflowMenuButton(entry: entry)
         }
+    }
+
+    // MARK: - Header shared subviews
+
+    private var searchToggleButton: some View {
+        PaneHeaderIconButton(
+            systemName: showSearch ? "xmark.circle.fill" : "magnifyingglass",
+            isActive: showSearch
+        ) {
+            withAnimation(.easeInOut(duration: 0.15)) { showSearch.toggle() }
+            if !showSearch { searchQuery = "" }
+        }
+        .keyboardShortcut("f", modifiers: .command)
+        .help(String(localized: "Search JSON (⌘F)", comment: "Pane search tooltip"))
+    }
+
+    private var collapseAllButton: some View {
+        PaneHeaderIconButton(
+            systemName: "arrow.down.right.and.arrow.up.left",
+            isActive: false,
+            action: collapseAllInCurrentTree
+        )
+        .help(String(localized: "Collapse all", comment: "Pane collapse tooltip"))
+    }
+
+    private var expandAllButton: some View {
+        PaneHeaderIconButton(
+            systemName: "arrow.up.left.and.arrow.down.right",
+            isActive: false,
+            action: expandAllInCurrentTree
+        )
+        .help(String(localized: "Expand all", comment: "Pane expand tooltip"))
+    }
+
+    @ViewBuilder
+    private func overflowMenuButton(entry: Entry) -> some View {
+        Menu {
+            Button {
+                withAnimation(.easeInOut(duration: 0.15)) { showSearch.toggle() }
+                if !showSearch { searchQuery = "" }
+            } label: {
+                Label(String(localized: "Search JSON (⌘F)", comment: "Overflow menu"),
+                      systemImage: "magnifyingglass")
+            }
+            Button {
+                expandAllInCurrentTree()
+            } label: {
+                Label(String(localized: "Expand all", comment: "Overflow menu"),
+                      systemImage: "arrow.up.left.and.arrow.down.right")
+            }
+            Button {
+                collapseAllInCurrentTree()
+            } label: {
+                Label(String(localized: "Collapse all", comment: "Overflow menu"),
+                      systemImage: "arrow.down.right.and.arrow.up.left")
+            }
+            Divider()
+            Button {
+                toggleRawMode(for: entry)
+            } label: {
+                Label(rawMode
+                      ? String(localized: "Tree view", comment: "Overflow menu")
+                      : String(localized: "Raw text",  comment: "Overflow menu"),
+                      systemImage: rawMode ? "list.bullet.indent" : "doc.plaintext")
+            }
+            Divider()
+            Button(role: .destructive) {
+                confirmDelete(entry: entry)
+            } label: {
+                Label(String(localized: "Delete entry", comment: "Overflow menu"),
+                      systemImage: "trash")
+            }
+            Button {
+                onClose()
+            } label: {
+                Label(String(localized: "Close pane", comment: "Overflow menu"),
+                      systemImage: "xmark")
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Color.vaultTextDim)
+                .frame(width: 28, height: 28)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 7))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7)
+                        .strokeBorder(Color.vaultBorder, lineWidth: 0.5)
+                )
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(String(localized: "More actions", comment: "Overflow menu tooltip"))
     }
 
     private func metaBadge(text: String) -> some View {
@@ -415,6 +573,42 @@ private struct PaneHeaderIconButton: View {
     }
 
     private var borderColor: Color {
+        if isActive { return Color.vaultPrimary.opacity(0.5) }
+        return hovered ? Color.vaultBorderHi : Color.vaultBorder
+    }
+}
+
+private struct CompactPaneHeaderIconButton: View {
+    let systemName: String
+    let isActive: Bool
+    let action: () -> Void
+    var accent: Color? = nil
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(color)
+                .frame(width: 26, height: 26)
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 7))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7)
+                        .strokeBorder(borderColor, lineWidth: 0.5)
+                )
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+    }
+
+    private var color: Color {
+        if let accent, hovered { return accent }
+        if isActive { return Color.vaultPrimary }
+        return hovered ? Color.vaultText : Color.vaultTextDim
+    }
+
+    private var borderColor: Color {
+        if let accent, hovered { return accent.opacity(0.5) }
         if isActive { return Color.vaultPrimary.opacity(0.5) }
         return hovered ? Color.vaultBorderHi : Color.vaultBorder
     }
