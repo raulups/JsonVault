@@ -1,5 +1,5 @@
-// VaultStorage — atomic read/write of vault entries to Application Support
-// Path: ~/Library/Application Support/JSON Vault/vault.json
+
+
 import Foundation
 import os.log
 
@@ -44,7 +44,7 @@ actor VaultStorage {
         }
     }
 
-    /// Testing-only init that writes to a custom path.
+    
     init(vaultURL: URL) throws {
         self.vaultURL = vaultURL
         let fm = FileManager.default
@@ -123,13 +123,12 @@ actor VaultStorage {
 
     // MARK: - Export / Import
 
-    /// Encodes all entries to JSON data suitable for export.
+    
     func exportVault() throws -> Data {
         try encode(try loadEntries())
     }
 
-    /// Merges imported entries by id, inserting only those not already present.
-    /// Returns the count of newly added entries.
+    
     @discardableResult
     func importVault(from data: Data) throws -> Int {
         let decoder = JSONDecoder()
@@ -162,7 +161,7 @@ actor VaultStorage {
         do {
             _ = try fileManager.replaceItemAt(vaultURL, withItemAt: tempURL)
         } catch {
-            // First write: destination does not exist yet, promote temp to final.
+            
             do {
                 try fileManager.moveItem(at: tempURL, to: vaultURL)
             } catch let moveError {

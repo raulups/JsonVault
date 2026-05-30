@@ -1,7 +1,7 @@
-// DiffResult — outcome of a structural JSON diff between two entries (Step F)
+
 import Foundation
 
-/// A single change between two JSON values at the given JSONPath.
+
 struct DiffChange: Equatable {
     enum Kind: Equatable {
         case added, removed, changed

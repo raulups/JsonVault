@@ -1,5 +1,5 @@
-// EntryRowView — Step H. Warm-dark sidebar row with hover/selected states,
-// 3px left border on selection, mustard star, .vaultText title.
+
+
 import SwiftUI
 import AppKit
 

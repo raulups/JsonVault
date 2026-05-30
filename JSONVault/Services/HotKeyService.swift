@@ -1,9 +1,5 @@
-// HotKeyService — Carbon `RegisterEventHotKey` for the only two global
-// shortcuts JSON Vault owns:
-//   ⌘⇧J  → toggle popover
-//   ⌃⌘⇧J → open the vault window
-// Every other JSON Vault shortcut is a SwiftUI `.keyboardShortcut`, which is
-// scoped to the app's focus.
+
+
 import Carbon.HIToolbox
 import AppKit
 
@@ -21,8 +17,7 @@ final class HotKeyService: @unchecked Sendable {
 
     // MARK: - Observable user preferences
 
-    /// User toggle from Settings: when false, every global hotkey is freed
-    /// back to the system.
+    
     private(set) var globalEnabled: Bool
 
     static let globalEnabledKey = "jsonvault.globalHotkeysEnabled"
@@ -101,7 +96,7 @@ final class HotKeyService: @unchecked Sendable {
         if let ref = openVaultRef    { UnregisterEventHotKey(ref); openVaultRef = nil }
     }
 
-    /// ⌘⇧J → toggle the menu-bar popover.
+    
     private func registerTogglePopoverHotKey() {
         guard togglePopoverRef == nil else { return }
         let sig: OSType = "JVLT".utf8.reduce(0) { ($0 << 8) | OSType($1) }
@@ -115,7 +110,7 @@ final class HotKeyService: @unchecked Sendable {
         )
     }
 
-    /// ⌃⌘⇧J → open the main vault window.
+    
     private func registerOpenVaultHotKey() {
         guard openVaultRef == nil else { return }
         let sig: OSType = "JVVL".utf8.reduce(0) { ($0 << 8) | OSType($1) }

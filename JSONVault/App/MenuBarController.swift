@@ -1,4 +1,4 @@
-// MenuBarController — owns the NSStatusItem and popover
+
 import AppKit
 import SwiftUI
 import os.log
@@ -74,11 +74,11 @@ final class MenuBarController {
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
         NSApp.activate(ignoringOtherApps: true)
-        // Notify PopoverView so it can re-ingest the clipboard on every show.
+        
         NotificationCenter.default.post(name: .popoverDidShow, object: nil)
     }
 
-    /// Force-shows the popover (no toggle). Used by the global hotkey path.
+    
     func openPopoverIfNeeded() {
         if !popover.isShown {
             openPopover()
@@ -93,8 +93,7 @@ final class MenuBarController {
         popover.performClose(nil)
     }
 
-    /// Closes the popover immediately (no animation) — used before opening another window
-    /// so the popover doesn't sit on top of it.
+    
     func closePopoverImmediately() {
         if popover.isShown { popover.close() }
     }

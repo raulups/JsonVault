@@ -1,7 +1,5 @@
-// VisualEffect — SwiftUI bridge to NSVisualEffectView. Step M brings native
-// macOS vibrancy (the same translucent material Finder, Spotlight and Raycast
-// use) to every JSON Vault surface so warm-dark surfaces blend with whatever
-// is behind the window.
+
+
 import SwiftUI
 import AppKit
 

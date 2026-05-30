@@ -1,6 +1,7 @@
-// PopoverView — Step H redesign. Raycast/Linear feel, warm dark, mustard accent.
-// All colors via Color+Palette. No system colors, no hardcoded hex.
+
+
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct PopoverView: View {
     @State private var vm = PopoverViewModel()
@@ -17,12 +18,35 @@ struct PopoverView: View {
         .frame(width: 460, height: 600)
         .background(VisualEffect(material: .popover, blendingMode: .behindWindow))
         .onAppear { vm.pasteFromClipboard() }
-        // Every time the menu-bar popover is shown (hotkey, status item click,
-        // context menu) MenuBarController posts this notification. We re-ingest
-        // the clipboard on every show, not just the first.
         .onReceive(NotificationCenter.default.publisher(for: .popoverDidShow)) { _ in
             vm.pasteFromClipboard()
         }
+        .onDrop(of: [UTType.fileURL], isTargeted: nil) { providers in
+            handleFileDrop(providers)
+        }
+    }
+
+    private func handleFileDrop(_ providers: [NSItemProvider]) -> Bool {
+        for provider in providers {
+            provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                let url: URL?
+                if let u = item as? URL { url = u }
+                else if let u = item as? NSURL { url = u as URL }
+                else if let data = item as? Data { url = URL(dataRepresentation: data, relativeTo: nil) }
+                else { url = nil }
+                guard let url,
+                      url.pathExtension.lowercased() == "json",
+                      let data = try? Data(contentsOf: url),
+                      let text = String(data: data, encoding: .utf8) else { return }
+                DispatchQueue.main.async {
+                    vm.rawInput = text
+                    if vm.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        vm.title = url.deletingPathExtension().lastPathComponent
+                    }
+                }
+            }
+        }
+        return !providers.isEmpty
     }
 
     // MARK: Titlebar (44px)
@@ -36,12 +60,10 @@ struct PopoverView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Color.vaultText)
             Spacer()
-            ThemeSwitch()
-                .foregroundStyle(Color.vaultTextDim)
         }
         .padding(.horizontal, 14)
         .frame(height: 44)
-        .background(VisualEffect(material: .titlebar, blendingMode: .withinWindow))
+        .background(Color.clear)
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.vaultBorder).frame(height: 1)
         }
@@ -60,7 +82,7 @@ struct PopoverView: View {
             .foregroundStyle(Color.vaultText)
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
-            .background(VisualEffect(material: .underPageBackground, blendingMode: .withinWindow))
+            .background(Color.black.opacity(0.22))
             .overlay(
                 RoundedRectangle(cornerRadius: 10)
                     .strokeBorder(Color.vaultBorder, lineWidth: 1)
@@ -123,17 +145,11 @@ struct PopoverView: View {
     }
 
     // MARK: TextEditor with focus ring
-    //
-    // The placeholder lives inside the TextEditor's own overlay so its origin
-    // is the editor's frame, not the surrounding ZStack. The (+5, +8) offset
-    // matches NSTextView's default `textContainerInset` on macOS — that's the
-    // gap between the text-view's bounds and the first glyph baseline. Without
-    // this the caret rendered above the placeholder text.
-
+    
+    
     private var editorSection: some View {
-        // ZStack approach per Step O: placeholder and TextEditor share the same
-        // top-leading origin so the caret aligns with the placeholder's first
-        // glyph instead of floating above it.
+        
+        
         ZStack(alignment: .topLeading) {
             if vm.rawInput.isEmpty {
                 Text(String(localized: "Paste or type JSON…", comment: "Input placeholder"))
@@ -152,7 +168,7 @@ struct PopoverView: View {
                 .padding(4)
         }
         .frame(height: 140)
-        .background(VisualEffect(material: .underPageBackground, blendingMode: .withinWindow))
+        .background(Color.black.opacity(0.22))
         .overlay(
             RoundedRectangle(cornerRadius: 10)
                 .strokeBorder(
@@ -175,7 +191,7 @@ struct PopoverView: View {
             Rectangle().fill(Color.vaultBorder).frame(height: 1)
             previewContent
         }
-        .background(VisualEffect(material: .underPageBackground, blendingMode: .withinWindow))
+        .background(Color.black.opacity(0.22))
         .overlay(
             RoundedRectangle(cornerRadius: 10)
                 .strokeBorder(Color.vaultBorder, lineWidth: 1)
@@ -225,7 +241,8 @@ struct PopoverView: View {
     @ViewBuilder
     private var previewContent: some View {
         if vm.isCleaning && vm.treeRoot == nil && vm.lastValidTreeRoot == nil {
-            PopoverPreviewSkeleton()
+            VaultLoadingView()
+                .frame(height: 80)
         } else if let root = vm.treeRoot ?? vm.lastValidTreeRoot {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -283,7 +300,7 @@ struct PopoverView: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 52)
-        .background(VisualEffect(material: .headerView, blendingMode: .withinWindow))
+        .background(Color.clear)
         .overlay(alignment: .top) {
             Rectangle().fill(Color.vaultBorder).frame(height: 1)
         }

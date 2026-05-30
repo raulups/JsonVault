@@ -1,24 +1,18 @@
-// ThemeSwitch — cycles System / Light / Dark, persists to UserDefaults,
-// applies NSApp.appearance, and keeps ThemeManager.shared in sync so the
-// SwiftUI palette resolves instantly.
+
+
 import SwiftUI
 import AppKit
 
 // MARK: - ThemeManager (observed by every view that reads the palette)
 
-/// Effectively single-threaded: writes always come from `ThemeMode.apply`
-/// which is @MainActor, and reads happen from SwiftUI view bodies which also
-/// run on MainActor. Marked `@unchecked Sendable` so Color computed vars can
-/// reference `shared.resolved` from the (nominally nonisolated) Color extension
-/// scope.
+
 @Observable
 final class ThemeManager: @unchecked Sendable {
     static let shared = ThemeManager()
 
     enum Resolved: Sendable { case light, dark }
 
-    /// The currently-resolved variant. Color tokens in Color+Palette consult
-    /// this to pick the right hex at draw time.
+    
     var resolved: Resolved = .dark
 
     private init() {}

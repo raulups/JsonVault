@@ -35,6 +35,10 @@
 		AF000000000000000000001B /* SkeletonRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE000000000000000000001B /* SkeletonRow.swift */; };
 		AF000000000000000000001C /* VisualEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE000000000000000000001C /* VisualEffect.swift */; };
 		AF000000000000000000001D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = AE000000000000000000001D /* Assets.xcassets */; };
+		AF000000000000000000001E /* TitlebarAccessoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE000000000000000000001E /* TitlebarAccessoryView.swift */; };
+		AF000000000000000000001F /* NewEntryPanelViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE000000000000000000001F /* NewEntryPanelViewModel.swift */; };
+		AF0000000000000000000020 /* NewEntryPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000020 /* NewEntryPanel.swift */; };
+		AF0000000000000000000021 /* VaultLoadingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000021 /* VaultLoadingView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -65,6 +69,7 @@
 		AE000000000000000000000D /* VaultViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultViewModel.swift; sourceTree = "<group>"; };
 		AE000000000000000000000E /* PopoverView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopoverView.swift; sourceTree = "<group>"; };
 		AE000000000000000000000F /* JSONCleanerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONCleanerTests.swift; sourceTree = "<group>"; };
+		AE0000000000000000000010 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		AE0000000000000000000011 /* VaultStorageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultStorageTests.swift; sourceTree = "<group>"; };
 		AE0000000000000000000012 /* JSONDifferTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONDifferTests.swift; sourceTree = "<group>"; };
 		AE0000000000000000000013 /* VaultWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultWindow.swift; sourceTree = "<group>"; };
@@ -78,7 +83,10 @@
 		AE000000000000000000001B /* SkeletonRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkeletonRow.swift; sourceTree = "<group>"; };
 		AE000000000000000000001C /* VisualEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisualEffect.swift; sourceTree = "<group>"; };
 		AE000000000000000000001D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		AE0000000000000000000010 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		AE000000000000000000001E /* TitlebarAccessoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TitlebarAccessoryView.swift; sourceTree = "<group>"; };
+		AE000000000000000000001F /* NewEntryPanelViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewEntryPanelViewModel.swift; sourceTree = "<group>"; };
+		AE0000000000000000000020 /* NewEntryPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewEntryPanel.swift; sourceTree = "<group>"; };
+		AE0000000000000000000021 /* VaultLoadingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultLoadingView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -92,7 +100,7 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		AD0000000000000000000001 /* MainGroup */ = {
+		AD0000000000000000000001 = {
 			isa = PBXGroup;
 			children = (
 				AD0000000000000000000003 /* JSONVault */,
@@ -161,6 +169,7 @@
 			children = (
 				AE000000000000000000000C /* PopoverViewModel.swift */,
 				AE000000000000000000000D /* VaultViewModel.swift */,
+				AE000000000000000000001F /* NewEntryPanelViewModel.swift */,
 			);
 			path = ViewModels;
 			sourceTree = "<group>";
@@ -178,6 +187,9 @@
 				AE000000000000000000001A /* ThemeSwitch.swift */,
 				AE000000000000000000001B /* SkeletonRow.swift */,
 				AE000000000000000000001C /* VisualEffect.swift */,
+				AE000000000000000000001E /* TitlebarAccessoryView.swift */,
+				AE0000000000000000000020 /* NewEntryPanel.swift */,
+				AE0000000000000000000021 /* VaultLoadingView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -316,6 +328,10 @@
 				AF000000000000000000001A /* ThemeSwitch.swift in Sources */,
 				AF000000000000000000001B /* SkeletonRow.swift in Sources */,
 				AF000000000000000000001C /* VisualEffect.swift in Sources */,
+				AF000000000000000000001E /* TitlebarAccessoryView.swift in Sources */,
+				AF000000000000000000001F /* NewEntryPanelViewModel.swift in Sources */,
+				AF0000000000000000000020 /* NewEntryPanel.swift in Sources */,
+				AF0000000000000000000021 /* VaultLoadingView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -460,12 +476,12 @@
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
-				INFOPLIST_FILE = "JSONVault/Resources/Info.plist";
+				INFOPLIST_FILE = JSONVault/Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.raul.jsonvault";
+				PRODUCT_BUNDLE_IDENTIFIER = com.raul.jsonvault;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -482,12 +498,12 @@
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
-				INFOPLIST_FILE = "JSONVault/Resources/Info.plist";
+				INFOPLIST_FILE = JSONVault/Resources/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "com.raul.jsonvault";
+				PRODUCT_BUNDLE_IDENTIFIER = com.raul.jsonvault;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -501,7 +517,7 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_IDENTITY = "";
 				CODE_SIGN_STYLE = Manual;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.raul.jsonvaulttests";
+				PRODUCT_BUNDLE_IDENTIFIER = com.raul.jsonvaulttests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_VERSION = 5.9;
@@ -515,7 +531,7 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_IDENTITY = "";
 				CODE_SIGN_STYLE = Manual;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.raul.jsonvaulttests";
+				PRODUCT_BUNDLE_IDENTIFIER = com.raul.jsonvaulttests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_VERSION = 5.9;

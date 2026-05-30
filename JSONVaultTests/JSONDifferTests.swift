@@ -1,4 +1,4 @@
-// JSONDifferTests — structural diff between JSONValue trees
+
 import XCTest
 @testable import JSONVault
 
@@ -114,8 +114,8 @@ final class JSONDifferTests: XCTestCase {
         let lhs: JSONValue = .object(["a": .integer(1), "b": .integer(2)])
         let rhs: JSONValue = .object(["b": .integer(99), "c": .integer(3)])
         let result = JSONDiffer.diff(lhs, rhs)
-        XCTAssertEqual(result.addedCount, 1)   // c
-        XCTAssertEqual(result.removedCount, 1)  // a
-        XCTAssertEqual(result.changedCount, 1)  // b
+        XCTAssertEqual(result.addedCount, 1)   
+        XCTAssertEqual(result.removedCount, 1)  
+        XCTAssertEqual(result.changedCount, 1)  
     }
 }

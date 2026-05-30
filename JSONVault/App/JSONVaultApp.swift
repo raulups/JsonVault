@@ -1,5 +1,5 @@
-// App entry point — wires SwiftUI lifecycle to AppKit for menu bar control.
-// The Settings scene exposes appearance and global-hotkey configuration.
+
+
 import SwiftUI
 import AppKit
 
@@ -8,7 +8,7 @@ struct JSONVaultApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     var body: some Scene {
-        // No default windows — the app lives entirely in the menu bar.
+        
         Settings {
             SettingsView()
         }
@@ -59,7 +59,7 @@ private struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 420, height: 320)
+        .frame(width: 800, height: 600)
     }
 
     private func hotkeyRow(label: String, hint: String, keys: String) -> some View {

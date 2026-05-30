@@ -1,5 +1,5 @@
-// DiffBar — Step M. Floating menu-material HUD with diff counts. Looks and
-// feels like a native macOS popup/HUD.
+
+
 import SwiftUI
 
 struct DiffBar: View {
@@ -24,7 +24,7 @@ struct DiffBar: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 9)
-        .background(VisualEffect(material: .menu, blendingMode: .withinWindow))
+        .background(Color(red: 20 / 255.0, green: 17 / 255.0, blue: 14 / 255.0))
         .overlay(
             RoundedRectangle(cornerRadius: 10)
                 .strokeBorder(Color.vaultBorder, lineWidth: 1)

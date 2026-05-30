@@ -1,4 +1,4 @@
-// JSONValue — Codable wrapper for arbitrary JSON values used in Entry storage
+
 import Foundation
 
 indirect enum JSONValue: Codable, Equatable, Sendable {
@@ -44,7 +44,7 @@ indirect enum JSONValue: Codable, Equatable, Sendable {
 
     // MARK: Conversion from Any
 
-    /// Convert from `JSONSerialization.jsonObject` output.
+    
     static func from(any value: Any) -> JSONValue {
         switch value {
         case is NSNull:               return .null

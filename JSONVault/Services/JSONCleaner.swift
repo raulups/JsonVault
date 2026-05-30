@@ -1,17 +1,5 @@
-// JSONCleaner — universal JSON extractor.
-//
-// Strategy:
-//   1. Try parsing the raw input as-is (already clean → return with no transforms).
-//   2. Run format-specific strippers (Android logcat, iOS Console, Docker / syslog
-//      timestamps, leading log-level tokens) — these are kept because they
-//      preserve information across line splits (e.g. okhttp chunking).
-//   3. Soft-repair common JSON corruption (smart quotes, trailing commas).
-//   4. Universal scan: for every `{` or `[` in the working text, try to extract
-//      a balanced substring and check whether it parses as valid JSON. Keep the
-//      longest valid candidate. This is what makes the cleaner format-agnostic
-//      — it stops assuming any specific log shape.
-//
-// The intent: NEVER lean on a specific log format. Just find the JSON.
+
+
 import Foundation
 
 struct JSONCleaner {
@@ -19,7 +7,7 @@ struct JSONCleaner {
     // MARK: - Public API
 
     static func clean(_ raw: String) -> CleanResult {
-        // Step 1 — already clean? Return as pretty-printed with no transforms.
+        
         if let direct = tryParseDirect(raw) {
             return direct
         }
@@ -27,7 +15,7 @@ struct JSONCleaner {
         var transforms: [String] = []
         var working = raw
 
-        // Step 2 — format-specific strippers (kept for split-key reassembly etc.)
+        
         let (logcatResult, wasLogcat) = stripLogcat(working)
         if wasLogcat {
             working = logcatResult
@@ -61,13 +49,11 @@ struct JSONCleaner {
             transforms.append("stripped_log_level")
         }
 
-        // Step 3 — soft repair before extraction so unbalanced corrupted JSON
-        // gets a chance to parse.
+        
         let (repaired, repairLabels) = softRepair(working)
         working = repaired
 
-        // Step 4 — universal extraction. Try every `{` / `[` and pick the
-        // longest balanced substring that parses cleanly.
+        
         guard let extracted = findBestJSONSubstring(in: working) else {
             return CleanResult(
                 ok: false,
@@ -87,7 +73,7 @@ struct JSONCleaner {
         transforms.append(contentsOf: repairLabels)
         working = extracted
 
-        // Step 5 — parse and pretty-print the extracted JSON.
+        
         guard let data = working.data(using: .utf8) else {
             return CleanResult(
                 ok: false, cleaned: working, value: nil, transforms: transforms,
@@ -124,13 +110,7 @@ struct JSONCleaner {
 
     // MARK: - Direct parse
 
-    /// Returns a CleanResult with empty transforms if the raw text parses
-    /// directly as JSON — i.e. already-clean input passthrough.
-    ///
-    /// We refuse the fast path if the input contains corruption we'd want to
-    /// surface as a transform (smart quotes, trailing commas) — newer macOS
-    /// JSON parsers accept some of these silently and we don't want the user
-    /// to lose the visibility into what was repaired.
+    
     private static func tryParseDirect(_ raw: String) -> CleanResult? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !hasObviousCorruption(trimmed) else { return nil }
@@ -145,8 +125,7 @@ struct JSONCleaner {
         return CleanResult(ok: true, cleaned: trimmed, value: parsed, transforms: [], error: nil)
     }
 
-    /// True if the input contains the kinds of corruption we want to repair
-    /// and report via transforms — even if a forgiving parser would accept it.
+    
     private static func hasObviousCorruption(_ s: String) -> Bool {
         if s.contains("\u{201C}") || s.contains("\u{201D}") ||
            s.contains("\u{2018}") || s.contains("\u{2019}") { return true }
@@ -185,7 +164,7 @@ struct JSONCleaner {
         }
 
         guard foundAny else { return (text, false) }
-        // Join without separator so okhttp split-keys reassemble correctly.
+        
         return (fragments.joined(), true)
     }
 
@@ -229,10 +208,7 @@ struct JSONCleaner {
 
     // MARK: - Universal JSON extraction
 
-    /// Scans `text` for every `{` and `[`, attempts to extract a balanced
-    /// substring starting at each, validates it parses as JSON, and returns
-    /// the longest valid candidate. This is what lets the cleaner work for
-    /// any input shape — wrapped, nested, or surrounded by garbage.
+    
     private static func findBestJSONSubstring(in text: String) -> String? {
         let chars = Array(text)
         var best: String?
@@ -247,9 +223,8 @@ struct JSONCleaner {
                         best = candidate
                         bestLength = candidate.count
                     }
-                    // Don't skip past — nested structures may also be valid
-                    // and the outer one always wins by length, so we keep
-                    // scanning for siblings (cheap on typical inputs).
+                    
+                    
                 }
             }
             i += 1
@@ -257,9 +232,7 @@ struct JSONCleaner {
         return best
     }
 
-    /// Extracts the balanced substring starting at `startingAt`, respecting
-    /// string literals (so `"a{b"` inside a JSON string doesn't confuse the
-    /// depth counter). Returns nil if brackets never balance.
+    
     private static func extractBalanced(chars: [Character], startingAt start: Int) -> String? {
         let openChar = chars[start]
         let closeChar: Character = (openChar == "{") ? "}" : "]"

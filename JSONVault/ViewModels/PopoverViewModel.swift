@@ -1,4 +1,4 @@
-// PopoverViewModel — drives the popover UI: cleaning, status, tree, save
+
 import Foundation
 import AppKit
 import Observation
@@ -21,16 +21,14 @@ final class PopoverViewModel {
     var parsedValue: JSONValue? = nil
     var saveConfirmed = false
 
-    // True while the 180ms debounce timer is in flight — drives the preview
-    // skeleton loader.
+    
     var isCleaning: Bool = false
 
-    // Tree state
+    
     var treeRoot: JSONNode? = nil
     var expandedPaths: Set<String> = []
 
-    /// Kept across invalid edits so the preview can fall back to the last
-    /// valid parse (rendered at opacity 0.5 with a "Last valid" badge).
+    
     var lastValidTreeRoot: JSONNode? = nil
 
     var visibleTreeNodes: [JSONNode] {
@@ -171,15 +169,15 @@ final class PopoverViewModel {
         }
         let entryTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let entry = Entry(
-            title: entryTitle.isEmpty ? String(localized: "Untitled", comment: "Default entry title") : entryTitle,
+            title: entryTitle.isEmpty ? String(localized: "Untitled JSON", comment: "Default entry title") : entryTitle,
             cleaned: cleanedJSON,
             rawValue: value
         )
         do {
             try await storage.saveEntry(entry)
             NSLog("[JSONVault] save() committed entry id=%@", entry.id.uuidString)
-            // Tell any open VaultViewModel to reload from disk so newly saved
-            // entries show up without the user having to reopen the window.
+            
+            
             NotificationCenter.default.post(name: .vaultEntrySaved, object: nil)
             saveConfirmed = true
             try? await Task.sleep(for: .milliseconds(1500))
@@ -193,8 +191,8 @@ final class PopoverViewModel {
     func pasteFromClipboard() {
         guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else { return }
         rawInput = text
-        // Force the cleaner to run immediately rather than wait the 180ms
-        // debounce — the user explicitly invoked auto-paste from outside.
+        
+        
         debounceTask?.cancel()
         runClean()
         isCleaning = false

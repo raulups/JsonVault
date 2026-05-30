@@ -1,12 +1,11 @@
-// JSONDiffer — structural diff between two JSONValue trees
+
 import Foundation
 
 enum JSONDiffer {
 
     // MARK: - Public
 
-    /// Returns a `DiffResult` describing all structural differences between `lhs` and `rhs`.
-    /// Each change carries the JSONPath, kind (added / removed / changed), and old/new values.
+    
     static func diff(_ lhs: JSONValue, _ rhs: JSONValue) -> DiffResult {
         var changes: [DiffChange] = []
         walk(lhs: lhs, rhs: rhs, path: "$", into: &changes)
@@ -70,12 +69,12 @@ enum JSONDiffer {
             walk(lhs: lhs[i], rhs: rhs[i], path: "\(path)[\(i)]", into: &changes)
         }
 
-        // Items present in lhs but not rhs — removed
+        
         for i in sharedCount ..< lhs.count {
             changes.append(DiffChange(path: "\(path)[\(i)]", kind: .removed, oldValue: lhs[i], newValue: nil))
         }
 
-        // Items present in rhs but not lhs — added
+        
         for i in sharedCount ..< rhs.count {
             changes.append(DiffChange(path: "\(path)[\(i)]", kind: .added, oldValue: nil, newValue: rhs[i]))
         }

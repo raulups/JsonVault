@@ -1,4 +1,4 @@
-// VaultViewModel — drives the vault window: entry list, selection, search, compare, diff
+
 import Foundation
 import AppKit
 import Observation
@@ -12,7 +12,7 @@ final class VaultViewModel {
 
     private(set) var entries: [Entry] = []
     private(set) var filteredEntries: [Entry] = []
-    /// True while `loadEntries()` is in flight — drives the sidebar skeleton loader.
+    
     private(set) var isLoading: Bool = true
 
     var selectedEntryA: Entry?
@@ -23,14 +23,19 @@ final class VaultViewModel {
     var rawModeB: Bool = false
     private(set) var diffResult: DiffResult?
 
-    /// True only when compareMode is on AND pane B actually has an entry. Use
-    /// this everywhere instead of `compareMode` when rendering / gating pane B
-    /// — it prevents stale state from showing an empty pane B after restore or
-    /// a half-completed toggle.
+    
+    var sidebarVisible: Bool = true {
+        didSet { UserDefaults.standard.set(sidebarVisible, forKey: Self.sidebarVisibleKey) }
+    }
+    private static let sidebarVisibleKey = "jsonvault.sidebarVisible"
+
+    
+    var showingNewEntryPanel: Bool = false
+
+    
     var hasPaneB: Bool { selectedEntryB != nil && compareMode }
 
-    // Cached JSON trees — built off the main actor so selection feels instant
-    // even for huge payloads.
+    
     private(set) var cachedTreeA: JSONNode?
     private(set) var cachedTreeB: JSONNode?
     private(set) var isParsingA: Bool = false
@@ -49,8 +54,11 @@ final class VaultViewModel {
 
     init(storage: VaultStorage? = try? VaultStorage()) {
         self.storage = storage
-        // Reload whenever a save lands on disk (popover Save, paste-and-save,
-        // duplicate, import). Keeps the sidebar in sync without manual refresh.
+        if let stored = UserDefaults.standard.object(forKey: Self.sidebarVisibleKey) as? Bool {
+            self.sidebarVisible = stored
+        }
+        
+        
         savedObserver = NotificationCenter.default.addObserver(
             forName: .vaultEntrySaved,
             object: nil,
@@ -66,7 +74,7 @@ final class VaultViewModel {
         }
     }
 
-    /// Reload entries from disk without disturbing the current selection.
+    
     func refreshEntries() async {
         do {
             entries = try await storage?.loadEntries() ?? []
@@ -81,7 +89,7 @@ final class VaultViewModel {
     func loadEntries() async {
         isLoading = true
         defer { isLoading = false }
-        // Give the skeleton loader a beat to render even on fast loads
+        
         try? await Task.sleep(for: .milliseconds(180))
         do {
             entries = try await storage?.loadEntries() ?? []
@@ -95,17 +103,15 @@ final class VaultViewModel {
     // MARK: - Selection
 
     func selectEntryA(_ entry: Entry) {
-        // Reset stale state FIRST so SwiftUI's next render pass shows the
-        // skeleton immediately with the new entry's header. If we set the
-        // entry first, the pane briefly renders the OLD cached tree under the
-        // NEW entry which is jarring and forces SwiftUI to lay out twice.
+        
+        
         parseTaskA?.cancel()
         cachedTreeA = nil
         isParsingA = true
         selectedEntryA = entry
         scheduleParseA(for: entry)
-        // Diff + session persist are non-visual, run them after the visual
-        // state is already committed.
+        
+        
         recomputeDiff()
         persistSession()
     }
@@ -135,18 +141,18 @@ final class VaultViewModel {
 
     // MARK: - Pane close (clear without deleting the entry)
 
-    /// Closes pane A. Per spec: must NOT touch compareMode.
+    
     func closePaneA() {
         selectedEntryA = nil
         cachedTreeA = nil
         isParsingA = false
         parseTaskA?.cancel()
-        // diffResult is recomputed — it will end up nil since A is gone.
+        
         recomputeDiff()
         persistSession()
     }
 
-    /// Closes pane B. Per spec: must also disable compareMode.
+    
     func closePaneB() {
         selectedEntryB = nil
         cachedTreeB = nil
@@ -159,11 +165,7 @@ final class VaultViewModel {
 
     // MARK: - Async tree parsing
 
-    // Note: callers (selectEntryA/B, restoreSession) handle the "clear + set
-    // loading" prelude themselves so the UI reflects the loading state in the
-    // same render pass that switches the entry. These methods only kick off
-    // the background build.
-
+    
     private func scheduleParseA(for entry: Entry) {
         let entryID = entry.id
         let value = entry.rawValue
@@ -239,6 +241,20 @@ final class VaultViewModel {
             if selectedEntryB?.id == updated.id { selectedEntryB = updated }
         } catch {
             logger.error("renameEntry failed: \(error)")
+        }
+    }
+
+    
+    func saveNewEntry(_ entry: Entry) async {
+        guard let storage else { return }
+        do {
+            try await storage.saveEntry(entry)
+            await refreshEntries()
+            selectEntryA(entry)
+            NotificationCenter.default.post(name: .vaultEntrySaved, object: nil)
+        } catch {
+            NSLog("[JSONVault] saveNewEntry failed: %@", String(describing: error))
+            logger.error("saveNewEntry failed: \(error)")
         }
     }
 
@@ -339,9 +355,8 @@ final class VaultViewModel {
             selectedEntryB = entry
             scheduleParseB(for: entry)
         }
-        // Safeguard: compareMode can only be true if B was actually restored.
-        // Prevents an orphan compareMode=true with selectedEntryB=nil (which
-        // would later auto-enable compare the moment any pane is touched).
+        
+        
         compareMode = (dict["compare"] == "1") && (selectedEntryB != nil)
         recomputeDiff()
     }

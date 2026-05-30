@@ -1,6 +1,5 @@
-// VaultWindow — Step I. Adds sidebar toggle in titlebar (left), dual-zone
-// pane drops for auto-compare, and routes cached trees from VaultViewModel
-// into PaneView.
+
+
 import SwiftUI
 import AppKit
 
@@ -10,35 +9,76 @@ extension Notification.Name {
 }
 
 struct VaultWindow: View {
-    @State private var vm = VaultViewModel()
-    @State private var sidebarVisible: Bool = {
-        if let stored = UserDefaults.standard.object(forKey: Self.sidebarKey) as? Bool {
-            return stored
-        }
-        return true
-    }()
-
-    private static let sidebarKey = "jsonvault.sidebarVisible"
+    @Bindable var vm: VaultViewModel
 
     var body: some View {
         VStack(spacing: 0) {
-            customTitlebar
-            HStack(spacing: 0) {
-                if sidebarVisible {
-                    SidebarView(vm: vm)
-                        .frame(width: 280)
-                        .transition(.move(edge: .leading))
-                    Rectangle().fill(Color.vaultBorder).frame(width: 1)
-                        .transition(.move(edge: .leading))
+            
+            HStack {
+                TitlebarLeadingView(sidebarVisible: $vm.sidebarVisible)
+                    .padding(.leading, 76) 
+                
+                Spacer()
+            }
+            
+            
+            .frame(height: 40)
+            .padding(.horizontal, 16)
+            
+            Rectangle()
+                .fill(Color.vaultBorder.opacity(0.5))
+                .frame(height: 1)
+            
+            
+            GeometryReader { geo in
+                HStack(spacing: 0) {
+                    
+                    if vm.sidebarVisible {
+                        SidebarView(vm: vm)
+                            .frame(width: 280)
+                            .transition(.move(edge: .leading))
+                        Rectangle().fill(Color.vaultBorder).frame(width: 1)
+                            .transition(.move(edge: .leading))
+                    }
+                    
+                    
+                    DetailView(vm: vm)
+                        .frame(maxWidth: .infinity)
+                    
+                    
+                    if vm.showingNewEntryPanel {
+                        Rectangle().fill(Color.vaultBorder).frame(width: 1)
+                            .transition(.move(edge: .trailing))
+                        
+                        NewEntryPanel(vm: vm)
+                            .frame(width: min(540, max(360, geo.size.width * 0.4)))
+                            .transition(.move(edge: .trailing).combined(with: .opacity))
+                    }
                 }
-                DetailView(vm: vm)
-                    .frame(maxWidth: .infinity)
+                .onChange(of: geo.size.width) { _, width in
+                    if width < 1150 && vm.showingNewEntryPanel && vm.sidebarVisible {
+                        withAnimation(.spring(duration: 0.3)) {
+                            vm.sidebarVisible = false
+                        }
+                    }
+                    if width < 950 && vm.showingNewEntryPanel && vm.hasPaneB {
+                        withAnimation(.spring(duration: 0.25)) {
+                            vm.closePaneB()
+                        }
+                    }
+                }
+                .onChange(of: vm.showingNewEntryPanel) { _, showing in
+                    if showing && geo.size.width < 1150 && vm.sidebarVisible {
+                        withAnimation(.spring(duration: 0.3)) {
+                            vm.sidebarVisible = false
+                        }
+                    }
+                }
+                .animation(.spring(duration: 0.3), value: vm.showingNewEntryPanel)
+                .animation(.spring(duration: 0.3), value: vm.sidebarVisible)
             }
         }
-        // Whole-window vibrancy. .underWindowBackground blends with the desktop
-        // / wallpaper sitting behind the window — same effect macOS apps like
-        // Finder and Notes use for their windows.
-        .background(VisualEffect(material: .underWindowBackground, blendingMode: .behindWindow))
+        .edgesIgnoringSafeArea(.top)
         .overlay(alignment: .bottom) {
             if vm.hasPaneB, let diff = vm.diffResult {
                 DiffBar(result: diff, onClear: {
@@ -49,162 +89,79 @@ struct VaultWindow: View {
             }
         }
         .animation(.spring(duration: 0.25), value: vm.hasPaneB)
-        .animation(.spring(duration: 0.3), value: sidebarVisible)
+        .animation(.spring(duration: 0.3), value: vm.sidebarVisible)
         .task { await vm.loadEntries() }
         .frame(minWidth: 900, minHeight: 600)
-    }
-
-    // MARK: - Custom titlebar (44px)
-
-    private var customTitlebar: some View {
-        HStack(spacing: 10) {
-            // Sidebar toggle. We always use the same SF Symbol and dim it when
-            // the sidebar is collapsed — the previous "sidebar.left.and.right"
-            // isn't a real SF Symbol, which is why the button was invisible.
-            SidebarToggleButton(
-                isVisible: sidebarVisible,
-                action: toggleSidebar
-            )
-            .keyboardShortcut("l", modifiers: [.command, .shift])
-
-            Image(systemName: "curlybraces")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(Color.vaultPrimary)
-            Text(String(localized: "JSON Vault", comment: "Window title"))
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color.vaultText)
-
-            Spacer()
-
-            TitlebarIconButton(
-                systemName: "rectangle.expand.vertical",
-                tooltip: String(localized: "Expand all (⌥E)", comment: "Titlebar tooltip"),
-                isActive: false,
-                action: { NotificationCenter.default.post(name: .vaultTreeExpandAll, object: nil) }
-            )
-            TitlebarIconButton(
-                systemName: "rectangle.compress.vertical",
-                tooltip: String(localized: "Collapse all (⌥C)", comment: "Titlebar tooltip"),
-                isActive: false,
-                action: { NotificationCenter.default.post(name: .vaultTreeCollapseAll, object: nil) }
-            )
-
-            Rectangle().fill(Color.vaultBorder).frame(width: 1, height: 18)
-
-            TitlebarIconButton(
-                systemName: vm.hasPaneB ? "rectangle.split.2x1.fill" : "rectangle.split.2x1",
-                tooltip: String(localized: "Toggle compare (⌘D)", comment: "Titlebar tooltip"),
-                isActive: vm.hasPaneB,
-                action: {
-                    withAnimation(.spring(duration: 0.25)) {
-                        if vm.hasPaneB { vm.closePaneB() } else { vm.toggleCompare() }
-                    }
-                }
-            )
-            .keyboardShortcut("d", modifiers: .command)
-
-            ThemeSwitch()
-                .foregroundStyle(Color.vaultTextDim)
-        }
-        .padding(.horizontal, 14)
-        .frame(height: 44)
-        .background(VisualEffect(material: .titlebar, blendingMode: .withinWindow))
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(Color.vaultBorder).frame(height: 1)
-        }
-    }
-
-    private func toggleSidebar() {
-        withAnimation(.spring(duration: 0.3)) {
-            sidebarVisible.toggle()
-        }
-        UserDefaults.standard.set(sidebarVisible, forKey: Self.sidebarKey)
-    }
-}
-
-// MARK: - Sidebar toggle (single icon, dimmed when sidebar hidden)
-
-private struct SidebarToggleButton: View {
-    let isVisible: Bool
-    let action: () -> Void
-    @State private var hovered = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: "sidebar.leading")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(foregroundColor)
-                .frame(width: 28, height: 28)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 7))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7)
-                        .strokeBorder(hovered ? Color.vaultBorderHi : Color.vaultBorder, lineWidth: 0.5)
-                )
-        }
-        .buttonStyle(.plain)
-        .help(String(localized: "Toggle sidebar (⌘⇧L)", comment: "Titlebar tooltip"))
-        .onHover { hovered = $0 }
-    }
-
-    private var foregroundColor: Color {
-        if !isVisible { return Color.vaultTextFaint }
-        return hovered ? Color.vaultText : Color.vaultTextDim
-    }
-}
-
-// MARK: - Titlebar icon button
-
-private struct TitlebarIconButton: View {
-    let systemName: String
-    let tooltip: String
-    let isActive: Bool
-    let action: () -> Void
-    @State private var hovered = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(foregroundColor)
-                .frame(width: 28, height: 28)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 7))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7)
-                        .strokeBorder(borderColor, lineWidth: 0.5)
-                )
-        }
-        .buttonStyle(.plain)
-        .help(tooltip)
-        .onHover { hovered = $0 }
-    }
-
-    private var foregroundColor: Color {
-        if isActive { return Color.vaultPrimary }
-        return hovered ? Color.vaultText : Color.vaultTextDim
-    }
-
-    private var borderColor: Color {
-        if isActive { return Color.vaultPrimary.opacity(0.5) }
-        return hovered ? Color.vaultBorderHi : Color.vaultBorder
     }
 }
 
 // MARK: - Sidebar
-
 private struct SidebarView: View {
     @Bindable var vm: VaultViewModel
+    @State private var isHovered = false
 
     var body: some View {
         VStack(spacing: 0) {
-            searchBar
-            entryArea
-            Rectangle().fill(Color.vaultBorder).frame(height: 1)
-            importExportBar
+            VStack(spacing: 0) {
+                searchBar
+                NewEntryButton(vm: vm)
+                entryArea
+                Rectangle().fill(Color.vaultBorder).frame(height: 1)
+                importExportBar
+                Divider().opacity(0.3)
+                coffeeButton
+            }
+            .background(VisualEffect(material: .sidebar, blendingMode: .behindWindow))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(Color.vaultBorder, lineWidth: 1)
+            )
         }
-        // Same .sidebar material the Finder / Mail / Notes sidebars use.
-        .background(VisualEffect(material: .sidebar, blendingMode: .behindWindow))
+        .padding(10)
+        .background(Color(red: 20 / 255.0, green: 17 / 255.0, blue: 14 / 255.0))
     }
 
+    private struct NewEntryButton: View {
+        @Bindable var vm: VaultViewModel
+        @State private var isHovered = false
+
+        var body: some View {
+            Button(action: { vm.showingNewEntryPanel = true }) {
+                HStack(spacing: 6) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text(String(localized: "New Entry", comment: "Sidebar new entry button"))
+                        .font(.system(size: 12, weight: .semibold))
+                }
+            }
+            .buttonStyle(VaultOutlineButtonStyle(isHovered: isHovered))
+            .onHover { isHovered = $0 }
+            .padding(.horizontal, 10)
+            .padding(.bottom, 4)
+        }
+    }
+
+    struct VaultOutlineButtonStyle: ButtonStyle {
+        let isHovered: Bool
+
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .foregroundStyle(configuration.isPressed ? Color.vaultBgDeep : Color.vaultPrimary)
+                .background(
+                    configuration.isPressed ? Color.vaultPrimary :
+                    isHovered ? Color.vaultPrimary.opacity(0.12) : Color.clear
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(Color.vaultPrimary, lineWidth: 1)
+                )
+        }
+    }
+    
     private var searchBar: some View {
         HStack(spacing: 7) {
             Image(systemName: "magnifyingglass")
@@ -220,7 +177,7 @@ private struct SidebarView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(VisualEffect(material: .underPageBackground, blendingMode: .withinWindow))
+        .background(Color.black.opacity(0.22))
         .overlay(
             RoundedRectangle(cornerRadius: 10)
                 .strokeBorder(Color.vaultBorder, lineWidth: 1)
@@ -232,13 +189,7 @@ private struct SidebarView: View {
     @ViewBuilder
     private var entryArea: some View {
         if vm.isLoading {
-            ScrollView {
-                VStack(spacing: 6) {
-                    ForEach(0..<6, id: \.self) { _ in SidebarSkeletonRow() }
-                }
-                .padding(.vertical, 4)
-            }
-            .frame(maxHeight: .infinity)
+            VaultLoadingView(message: String(localized: "Loading entries…", comment: "Sidebar loading"))
         } else if vm.filteredEntries.isEmpty {
             VStack(spacing: 10) {
                 Image(systemName: "tray")
@@ -293,6 +244,31 @@ private struct SidebarView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
     }
+
+    private var coffeeButton: some View {
+        Link(destination: URL(string: "https://ko-fi.com/raularribasc")!) {
+            HStack(spacing: 5) {
+                Text("\u{2615}")
+                    .font(.system(size: 10))
+                
+                Text(String(localized: "Buy me a coffee", comment: "Sidebar support link"))
+                    .font(.system(size: 10))
+                    // Si está en hover se pone amarillo, si no, usa tu color por defecto
+                    .foregroundStyle(isHovered ? Color.yellow : Color.vaultTextFaint)
+            }
+            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .opacity(isHovered ? 0.9 : 0.5)
+        .help(String(localized: "Support JSON Vault development", comment: "Coffee tooltip"))
+        .onHover { hovering in
+            withAnimation(.easeIn(duration: 0.15)) {
+                isHovered = hovering
+            }
+        }
+    }
 }
 
 private struct SidebarIconButton: View {
@@ -320,7 +296,6 @@ private struct SidebarIconButton: View {
 }
 
 // MARK: - Detail
-
 private struct DetailView: View {
     var vm: VaultViewModel
 
@@ -342,7 +317,10 @@ private struct DetailView: View {
             .frame(maxWidth: .infinity)
 
             if vm.hasPaneB {
-                Rectangle().fill(Color.vaultBorder).frame(width: 1)
+                Rectangle()
+                    .fill(Color.vaultBorder)
+                    .frame(width: 1)
+                
                 PaneView(
                     entry: vm.selectedEntryB,
                     cachedTree: vm.cachedTreeB,
@@ -360,6 +338,14 @@ private struct DetailView: View {
                 .transition(.move(edge: .trailing))
             }
         }
+        .background(VisualEffect(material: .underWindowBackground, blendingMode: .behindWindow))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12)
+                .strokeBorder(Color.vaultBorder, lineWidth: 1)
+        )
+        .padding(10)
+        .background(Color(red: 20 / 255.0, green: 17 / 255.0, blue: 14 / 255.0))
         .animation(.spring(duration: 0.25), value: vm.hasPaneB)
     }
 }

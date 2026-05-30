@@ -1,15 +1,14 @@
-// JSONNode — tree node for the collapsible JSON tree view
+
 import Foundation
 
 struct JSONNode: Identifiable, Sendable {
-    let key: String?        // nil for root node
+    let key: String?        
     let value: JSONValue
-    let path: String        // JSONPath, e.g. "$.foo.bar[0]"
+    let path: String        
     let depth: Int
     let children: [JSONNode]
 
-    // Stable identity = path. Critical for SwiftUI performance:
-    // using UUID() here causes every rebuild to invalidate every row.
+    
     var id: String { path }
 
     var isLeaf: Bool {
@@ -24,7 +23,7 @@ struct JSONNode: Identifiable, Sendable {
 // MARK: - Convenience
 
 extension JSONNode {
-    /// Bridge from JSONSerialization `Any?` output → JSONNode tree.
+    
     static func fromAny(_ any: Any?) -> JSONNode {
         let value = any.map { JSONValue.from(any: $0) } ?? .null
         return JSONTreeBuilder.build(value: value)
@@ -56,7 +55,7 @@ enum JSONTreeBuilder {
         return JSONNode(key: key, value: value, path: path, depth: depth, children: children)
     }
 
-    /// Returns paths of all non-leaf nodes (used to start fully expanded).
+    
     static func allContainerPaths(_ node: JSONNode) -> Set<String> {
         guard !node.isLeaf else { return [] }
         var paths: Set<String> = [node.path]
@@ -66,7 +65,7 @@ enum JSONTreeBuilder {
         return paths
     }
 
-    /// Flattens the tree to only the rows that are currently visible.
+    
     static func visibleNodes(roots: [JSONNode], expanded: Set<String>) -> [JSONNode] {
         var result = [JSONNode]()
         for node in roots {

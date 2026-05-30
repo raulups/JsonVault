@@ -1,11 +1,5 @@
-// Color+Palette — single source of truth. Step K: every surface/text/border
-// and JSON syntax token is a computed `static var` that picks a light or dark
-// hex based on ThemeManager.shared.resolved. Since ThemeManager is @Observable
-// and SwiftUI evaluates view bodies inside withObservationTracking, any view
-// that reads a palette token automatically re-renders when the theme flips.
-//
-// Brand (vaultPrimary*) and vaultPink stay constant — they were designed to
-// work on both warm paper and warm dark.
+
+
 import SwiftUI
 import AppKit
 
@@ -73,36 +67,36 @@ extension Color {
     static let vaultPrimaryLo = Color(hex: "#C98A1F")
 
     // MARK: - JSON value palette
-    // Light variants are deeper for proper contrast on warm cream backgrounds.
+    
     static var vaultCyan: Color {
         ThemeManager.shared.resolved == .light
-            ? Color(hex: "#0277A8")   // deep cyan/teal
+            ? Color(hex: "#0277A8")   
             : Color(hex: "#5DCAFF")
     }
 
     static var vaultGreen: Color {
         ThemeManager.shared.resolved == .light
-            ? Color(hex: "#2E7D4F")   // darker green
+            ? Color(hex: "#2E7D4F")   
             : Color(hex: "#7BD49B")
     }
 
     static var vaultRed: Color {
         ThemeManager.shared.resolved == .light
-            ? Color(hex: "#C0392B")   // deeper red
+            ? Color(hex: "#C0392B")   
             : Color(hex: "#E96B4A")
     }
 
     static var vaultPurple: Color {
         ThemeManager.shared.resolved == .light
-            ? Color(hex: "#6B4FBB")   // deeper purple
+            ? Color(hex: "#6B4FBB")   
             : Color(hex: "#B19BFF")
     }
 
     static let vaultPink = Color(hex: "#F2A6CE")
 
     // MARK: - Brackets / JSON syntax decoration
-    // Used for `{`, `}`, `[`, `]`, `,`, `:` — anywhere the bright mustard would
-    // be hard to read on warm cream.
+    
+    
     static var vaultBracket: Color {
         ThemeManager.shared.resolved == .light
             ? Color(hex: "#B07B1A")
@@ -139,11 +133,7 @@ extension NSColor {
         return NSColor(vaultHex: isDark ? "#14110E" : "#F5F0E8")
     }
 
-    /// Solid window backing used so traffic-light buttons and the resize
-    /// chrome don't float over a transparent void. Internal vibrancy layers
-    /// (titlebar, sidebar, headerView, underPageBackground, menu) still produce
-    /// the translucent look — only the underWindowBackground material is
-    /// muted because the window itself is opaque now.
+    
     static let vaultBgElev: NSColor = NSColor(name: nil) { appearance in
         let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         return NSColor(vaultHex: isDark ? "#1A1612" : "#EDE6D8")

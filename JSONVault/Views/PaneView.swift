@@ -1,6 +1,5 @@
-// PaneView — Step P. Per-pane expand/collapse state, NSAlert before delete,
-// async Raw-mode load with 5 MB safety guard, paneRole forwarded so the tree
-// can render pane-B-specific diff highlights.
+
+
 import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
@@ -23,15 +22,14 @@ struct PaneView: View {
     @State private var isDropTargeted = false
     @State private var paneWidth: CGFloat = 0
 
-    // Step P additions.
+    
     @State private var expandedPaths: Set<String> = []
     @State private var isLoadingRaw = false
-    /// Persisted per-entry user override of the 5 MB safety alert. Cleared on
-    /// entry switch so the next big file re-prompts.
+    
+    
     @State private var rawSizeOverrideAccepted = false
 
-    /// Hard ceiling for the Raw text view. Above this, we ask the user before
-    /// rendering — TextEditor blocks the main thread on huge strings.
+    
     private static let rawSizeLimit = 5_000_000
 
     var body: some View {
@@ -54,6 +52,7 @@ struct PaneView: View {
                     .onChange(of: geo.size.width) { _, w in paneWidth = w }
             }
         )
+        .background(VisualEffect(material: .underWindowBackground, blendingMode: .behindWindow))
         .overlay {
             if isDropTargeted {
                 RoundedRectangle(cornerRadius: 4)
@@ -76,8 +75,8 @@ struct PaneView: View {
             return true
         } isTargeted: { isDropTargeted = $0 }
         .onDrop(of: [UTType.fileURL], isTargeted: nil, perform: handleFileDrop)
-        // Reset per-pane expansion + size override whenever the entry changes
-        // so the user sees the new tree fully expanded.
+        
+        
         .onChange(of: entry?.id) { _, _ in
             rawSizeOverrideAccepted = false
             resetExpansionForCurrentTree()
@@ -85,9 +84,8 @@ struct PaneView: View {
         .onChange(of: cachedTree?.path) { _, _ in
             resetExpansionForCurrentTree()
         }
-        // Listen for the titlebar "expand/collapse all panes" notifications
-        // so the global buttons still work — they just write through every
-        // pane's local state instead of every JSONTreeView listening directly.
+        
+        
         .onReceive(NotificationCenter.default.publisher(for: .vaultTreeExpandAll)) { _ in
             expandAllInCurrentTree()
         }
@@ -96,126 +94,62 @@ struct PaneView: View {
         }
     }
 
-    // MARK: - Header (48px, adaptive)
-    //
-    // GeometryReader picks one of three layouts at the actual header width.
-    // The split points (220 / 420 px) leave enough room in wide mode for the
-    // title + metadata badges + all six toolbar buttons, fall back to a
-    // metadata-free icon row in mid, and collapse everything into an
-    // ellipsis Menu in narrow.
-
+    // MARK: - Header (52px, adaptive responsivo)
+        
+        
     private func paneHeader(entry: Entry) -> some View {
-        GeometryReader { geo in
-            Group {
-                if geo.size.width > 420 {
-                    wideHeaderContent(entry: entry)
-                } else if geo.size.width > 220 {
-                    midHeaderContent(entry: entry)
-                } else {
-                    narrowHeaderContent(entry: entry)
+        HStack(spacing: 8) {
+            
+            VStack(alignment: .leading, spacing: 2) {
+                Text(entry.title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.vaultText)
+                    .lineLimit(1)
+                HStack(spacing: 4) {
+                    Text(sizeLabel(entry.size))
+                    Text("\u{00B7}")
+                    Text(relativeDate(entry.updatedAt))
                 }
+                .font(.system(size: 10))
+                .foregroundStyle(Color.vaultTextFaint)
             }
-            .padding(.horizontal, 14)
+            .padding(.leading, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
+
+            
+            if paneWidth > 420 {
+                
+                HStack(spacing: 6) {
+                    actionButtons(entry: entry)
+                }
+                .padding(.trailing, 10)
+                .transition(.opacity) 
+            } else {
+                
+                HStack(spacing: 6) {
+                    searchToggleButton
+                    overflowMenuButton(entry: entry)
+                }
+                .padding(.trailing, 10)
+                .transition(.opacity)
+            }
+            
         }
-        .frame(height: 48)
-        .background(VisualEffect(material: .headerView, blendingMode: .withinWindow))
+        .frame(height: 52)
+        .background(Color.clear)
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.vaultBorder).frame(height: 1)
         }
     }
 
     @ViewBuilder
-    private func wideHeaderContent(entry: Entry) -> some View {
-        HStack(spacing: 6) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(entry.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Color.vaultText)
-                    .lineLimit(1)
-                HStack(spacing: 6) {
-                    metaBadge(text: sizeLabel(entry.size))
-                    Text(relativeDate(entry.updatedAt))
-                        .font(.system(size: 10))
-                        .foregroundStyle(Color.vaultTextFaint)
-                }
-            }
-            Spacer()
-            searchToggleButton
-            collapseAllButton
-            expandAllButton
-            ToggleRawButton(rawMode: rawMode, action: { toggleRawMode(for: entry) })
-            DeletePaneButton { confirmDelete(entry: entry) }
-            ClosePaneButton(action: onClose)
-        }
-    }
-
-    @ViewBuilder
-    private func midHeaderContent(entry: Entry) -> some View {
-        HStack(spacing: 4) {
-            Text(entry.title)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color.vaultText)
-                .lineLimit(1)
-                .truncationMode(.tail)
-            Spacer(minLength: 4)
-            CompactPaneHeaderIconButton(
-                systemName: showSearch ? "xmark.circle.fill" : "magnifyingglass",
-                isActive: showSearch
-            ) {
-                withAnimation(.easeInOut(duration: 0.15)) { showSearch.toggle() }
-                if !showSearch { searchQuery = "" }
-            }
-            .help(String(localized: "Search JSON (⌘F)", comment: "Pane search tooltip"))
-            CompactPaneHeaderIconButton(
-                systemName: "arrow.down.right.and.arrow.up.left",
-                isActive: false,
-                action: collapseAllInCurrentTree
-            )
-            .help(String(localized: "Collapse all", comment: "Pane collapse tooltip"))
-            CompactPaneHeaderIconButton(
-                systemName: "arrow.up.left.and.arrow.down.right",
-                isActive: false,
-                action: expandAllInCurrentTree
-            )
-            .help(String(localized: "Expand all", comment: "Pane expand tooltip"))
-            CompactPaneHeaderIconButton(
-                systemName: rawMode ? "list.bullet.indent" : "doc.plaintext",
-                isActive: rawMode
-            ) {
-                toggleRawMode(for: entry)
-            }
-            .help(rawMode
-                  ? String(localized: "Switch to tree", comment: "Toggle raw → tree tooltip")
-                  : String(localized: "Switch to raw",  comment: "Toggle tree → raw tooltip"))
-            CompactPaneHeaderIconButton(
-                systemName: "trash",
-                isActive: false,
-                action: { confirmDelete(entry: entry) },
-                accent: .vaultRed
-            )
-            .help(String(localized: "Delete entry", comment: "Pane delete tooltip"))
-            CompactPaneHeaderIconButton(
-                systemName: "xmark",
-                isActive: false,
-                action: onClose
-            )
-            .help(String(localized: "Close pane", comment: "Pane close tooltip"))
-        }
-    }
-
-    @ViewBuilder
-    private func narrowHeaderContent(entry: Entry) -> some View {
-        HStack(spacing: 4) {
-            Text(entry.title)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color.vaultText)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .frame(maxWidth: 80, alignment: .leading)
-            Spacer(minLength: 4)
-            overflowMenuButton(entry: entry)
-        }
+    private func actionButtons(entry: Entry) -> some View {
+        searchToggleButton
+        expandAllButton
+        collapseAllButton
+        ToggleRawButton(rawMode: rawMode, action: { toggleRawMode(for: entry) })
+        DeletePaneButton { confirmDelete(entry: entry) }
+        ClosePaneButton(action: onClose)
     }
 
     // MARK: - Header shared subviews
@@ -234,7 +168,7 @@ struct PaneView: View {
 
     private var collapseAllButton: some View {
         PaneHeaderIconButton(
-            systemName: "arrow.down.right.and.arrow.up.left",
+            systemName: "rectangle.compress.vertical",
             isActive: false,
             action: collapseAllInCurrentTree
         )
@@ -243,7 +177,7 @@ struct PaneView: View {
 
     private var expandAllButton: some View {
         PaneHeaderIconButton(
-            systemName: "arrow.up.left.and.arrow.down.right",
+            systemName: "rectangle.expand.vertical",
             isActive: false,
             action: expandAllInCurrentTree
         )
@@ -337,7 +271,7 @@ struct PaneView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(VisualEffect(material: .underPageBackground, blendingMode: .withinWindow))
+        .background(Color.black.opacity(0.22))
         .overlay(
             RoundedRectangle(cornerRadius: 10)
                 .strokeBorder(Color.vaultBorder, lineWidth: 1)
@@ -348,43 +282,45 @@ struct PaneView: View {
     }
 
     // MARK: - Content
-
+    
+    
     @ViewBuilder
     private func contentArea(entry: Entry) -> some View {
-        if isParsing {
-            TreeSkeletonStack()
-        } else if rawMode {
-            rawContent(entry: entry)
-        } else {
-            JSONTreeView(
-                root: cachedTree,
-                diffResult: diffResult,
-                searchQuery: searchQuery,
-                paneRole: paneRole,
-                expandedPaths: $expandedPaths,
-                onCopyValue: { node in
-                    let text = node.copyableValueString()
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(text, forType: .string)
-                },
-                onCopyPath: { path in
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(path, forType: .string)
-                }
-            )
+        Group {
+            if isParsing {
+                VaultLoadingView(message: String(localized: "Parsing…", comment: "Tree loading"))
+            } else if rawMode {
+                rawContent(entry: entry)
+            } else {
+                JSONTreeView(
+                    root: cachedTree,
+                    diffResult: diffResult,
+                    searchQuery: searchQuery,
+                    paneRole: paneRole,
+                    expandedPaths: $expandedPaths,
+                    onCopyValue: { node in
+                        let text = node.copyableValueString()
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(text, forType: .string)
+                    },
+                    onCopyPath: { path in
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(path, forType: .string)
+                    }
+                )
+            }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.clear)
+        .animation(.easeInOut(duration: 0.2), value: isParsing)
+        .animation(.easeInOut(duration: 0.2), value: rawMode)
     }
 
     @ViewBuilder
     private func rawContent(entry: Entry) -> some View {
         if isLoadingRaw {
-            VStack(alignment: .leading, spacing: 10) {
-                SkeletonRow(width: 240, height: 12)
-                SkeletonRow(width: 360, height: 12)
-                SkeletonRow(width: 300, height: 12)
-            }
-            .padding(20)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            VaultLoadingView(message: String(localized: "Loading…", comment: "Raw view loading"))
+                .animation(.easeInOut(duration: 0.2), value: isLoadingRaw)
         } else {
             VStack(spacing: 0) {
                 if entry.size > Self.rawSizeLimit {
@@ -409,6 +345,8 @@ struct PaneView: View {
                         .textSelection(.enabled)
                         .padding(16)
                 }
+                .scrollContentBackground(.hidden)
+                .background(Color.clear)
             }
         }
     }
@@ -417,7 +355,6 @@ struct PaneView: View {
 
     private var emptyDropZoneVisual: some View {
         ZStack {
-            Color.clear
             VStack(spacing: 14) {
                 Image(systemName: "curlybraces")
                     .font(.system(size: 38, weight: .ultraLight))
@@ -430,12 +367,13 @@ struct PaneView: View {
                     .foregroundStyle(Color.vaultTextFaint)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.clear)
         .overlay(
             RoundedRectangle(cornerRadius: 8)
                 .strokeBorder(Color.vaultBorder, style: StrokeStyle(lineWidth: 1.5, dash: [6]))
                 .padding(20)
         )
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: - Expansion helpers
@@ -626,6 +564,8 @@ private struct ToggleRawButton: View {
                  : String(localized: "Raw", comment: "Toggle tree → raw"))
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(rawMode ? Color.vaultBgDeep : Color.vaultPrimary)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 6)
                 .background {

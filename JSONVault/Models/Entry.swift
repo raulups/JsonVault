@@ -1,13 +1,13 @@
-// Entry — a stored JSON payload in the vault
+
 import Foundation
 import CoreTransferable
 
 struct Entry: Identifiable, Codable, Equatable {
     let id: UUID
     var title: String
-    var cleaned: String       // Pretty-printed JSON string
-    var rawValue: JSONValue   // Parsed structure for diffing / tree view
-    var size: Int             // Byte count of the cleaned UTF-8 string
+    var cleaned: String       
+    var rawValue: JSONValue   
+    var size: Int             
     var createdAt: Date
     var updatedAt: Date
     var starred: Bool

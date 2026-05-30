@@ -1,4 +1,4 @@
-// JSONCleanerTests — regression suite for JSONCleaner (13 cases, logcat split-key is headline)
+
 import XCTest
 @testable import JSONVault
 
@@ -30,8 +30,8 @@ final class JSONCleanerTests: XCTestCase {
     // MARK: - 1. Logcat split-key (headline test)
 
     func testLogcatSplitKey() {
-        // okhttp chunks a JSON key mid-sequence across two log lines.
-        // "cod" + "e" must reassemble into "code".
+        
+        
         let raw = """
            {"a":"foo","b":{"cod
            2026-05-26 10:22:56.521  4020-4073  okhttp.OkHttpClient     com.example.app  I  e":"BAR"}}
@@ -103,7 +103,7 @@ final class JSONCleanerTests: XCTestCase {
     // MARK: - 7. Smart quotes repair
 
     func testSmartQuotesRepair() {
-        // U+201C / U+201D smart quotes instead of ASCII "
+        
         let raw = "{\u{201C}hello\u{201D}:\u{201C}world\u{201D}}"
         let result = clean(raw)
         XCTAssertTrue(result.ok, "error: \(result.error ?? "none")")
@@ -177,9 +177,7 @@ final class JSONCleanerTests: XCTestCase {
 
     // MARK: - 14. Firebase HTTP response with malformed wrapper
 
-    /// `[403 Forbidden: {...}]` — the outer brackets aren't valid JSON
-    /// (`403` isn't a string), so the universal extractor must walk past the
-    /// outer `[` and find the inner `{ ... }` object instead.
+    
     func testFirebaseHTTPResponseExtraction() {
         let raw = "HTTP response: [403 Forbidden: {\"error\":{\"code\":403,\"message\":\"Permission denied\"}}]"
         let result = clean(raw)
@@ -228,9 +226,7 @@ final class JSONCleanerTests: XCTestCase {
 
     // MARK: - 18. Longest valid candidate wins
 
-    /// When the input contains multiple parseable substrings, the cleaner
-    /// returns the longest one — i.e. the outermost object the user most
-    /// likely cared about.
+    
     func testLongestCandidateWins() {
         let raw = #"prefix {"a":1} middle {"outer":{"inner":true,"nums":[1,2,3]}} tail"#
         let result = clean(raw)

@@ -1,9 +1,5 @@
-// JSONTreeView — Step P. Receives expandedPaths via Binding from PaneView so
-// each pane keeps its own expansion state. Copy-on-hover now copies the VALUE
-// (raw string, number, bool, or pretty-printed subtree); copy PATH is a
-// right-click context menu action. Row HStack is .top-aligned so multi-line
-// values don't push the key label off-center. Pane B uses a chunkier diff
-// highlight (3px left bar + tinted background) for instant scanability.
+
+
 import SwiftUI
 import AppKit
 
@@ -15,10 +11,10 @@ struct JSONTreeView: View {
     let searchQuery: String
     let paneRole: PaneRole
     @Binding var expandedPaths: Set<String>
-    /// Receives the pretty-printed VALUE for the node (string without quotes
-    /// for leaves; serialized subtree for objects/arrays).
+    
+    
     let onCopyValue: (JSONNode) -> Void
-    /// Receives the JSONPath. Surfaced via right-click context menu.
+    
     let onCopyPath:  (String) -> Void
 
     @State private var diffIndex: [String: DiffChange.Kind] = [:]
@@ -63,6 +59,7 @@ struct JSONTreeView: View {
                 }
             }
             .padding(.vertical, 6)
+            .padding(.horizontal, 6)
         }
     }
 
@@ -133,44 +130,60 @@ private struct TreeNodeRow: View {
     let onCopyPath: () -> Void
 
     @State private var isHovered = false
+    @State private var isCopied = false
+    @State private var isStringExpanded = false
 
     var body: some View {
-        // .top alignment so multi-line string values don't drag the "key:"
-        // label down to the geometric center of the row.
         HStack(alignment: .top, spacing: 4) {
             indentation
             disclosureButton
-            keyLabel
-            valueLabel
-            Spacer(minLength: 0)
-            if isHovered { copyValueButton }
+            
+            
+            HStack(alignment: .top, spacing: 4) {
+                keyLabel
+                valueLabel
+                
+                Spacer(minLength: 8) 
+                
+                
+                copyValueButton
+                    .opacity((isHovered || isCopied) ? 1.0 : 0.0)
+                    .animation(.linear(duration: 0.1), value: isHovered)
+            }
+            .contentShape(Rectangle()) 
+            .onTapGesture {
+                executeCopyAction()
+            }
+            
         }
         .font(.system(.body, design: .monospaced))
-        .padding(.vertical, 2)
+        .padding(.vertical, 3)
         .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(rowBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 6)) 
         .overlay(alignment: .leading) {
             if paneRole == .b, let kind = diffKind {
                 Rectangle()
                     .fill(diffAccentColor(for: kind))
                     .frame(width: 3)
+                    .clipShape(RoundedRectangle(cornerRadius: 1.5))
             }
         }
-        .contentShape(Rectangle())
         .onHover { isHovered = $0 }
         .contextMenu {
-            Button(String(localized: "Copy value", comment: "Tree row context menu")) { onCopyValue() }
+            Button(String(localized: "Copy value", comment: "Tree row context menu")) { executeCopyAction() }
             Button(String(localized: "Copy path",  comment: "Tree row context menu")) { onCopyPath() }
         }
     }
 
     // MARK: Row parts
 
-    @ViewBuilder
     private var indentation: some View {
-        if node.depth > 0 {
-            Spacer().frame(width: CGFloat(node.depth * 16))
+        Group {
+            if node.depth > 0 {
+                Spacer().frame(width: CGFloat(node.depth * 16))
+            }
         }
     }
 
@@ -221,6 +234,7 @@ private struct TreeNodeRow: View {
         }
     }
 
+    
     @ViewBuilder
     private func stringValueLabel(_ s: String) -> some View {
         if (s.hasPrefix("http://") || s.hasPrefix("https://")), let url = URL(string: s) {
@@ -233,23 +247,75 @@ private struct TreeNodeRow: View {
             }
             .buttonStyle(.plain)
             .help(s)
+        } else if s.contains("\n") || s.contains("\r") || s.count > 100 {
+            if isStringExpanded {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\"\(s)\"")
+                        .foregroundStyle(Color.vaultRed)
+                    
+                    Button {
+                        withAnimation(.snappy(duration: 0.15)) { isStringExpanded = false }
+                    } label: {
+                        Text(String(localized: "Ver menos", comment: "Collapse string"))
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(Color.vaultPrimary)
+                            .underline()
+                    }
+                    .buttonStyle(.plain)
+                }
+            } else {
+                
+                let displayParagraph = (s.contains("\n") || s.contains("\r"))
+                    ? (s.components(separatedBy: .newlines).first ?? "")
+                    : String(s.prefix(85))
+                
+                HStack(spacing: 6) {
+                    Text("\"\(displayParagraph)...\"")
+                        .foregroundStyle(Color.vaultRed)
+                        .lineLimit(1)
+                    
+                    Button {
+                        withAnimation(.snappy(duration: 0.15)) { isStringExpanded = true }
+                    } label: {
+                        Text(String(localized: "Ver más", comment: "Expand string"))
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(Color.vaultPrimary)
+                            .underline()
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         } else {
             Text("\"\(s)\"").foregroundStyle(Color.vaultRed)
         }
     }
+    
 
     private var copyValueButton: some View {
-        Button(action: onCopyValue) {
-            Image(systemName: "doc.on.doc")
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(Color.vaultPrimary)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 3)
-                .background(Color.vaultBgCard, in: RoundedRectangle(cornerRadius: 4))
+        Image(systemName: "doc.on.doc")
+            .font(.system(size: 10, weight: .medium))
+            
+            .foregroundStyle(isCopied ? Color.vaultGreen : Color.vaultPrimary)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 3)
+            .background(Color.vaultBgCard, in: RoundedRectangle(cornerRadius: 4))
+            .padding(.trailing, 2)
+            .help(isCopied ? String(localized: "Copied!", comment: "Tree copy success") : String(localized: "Copy value", comment: "Tree copy tooltip"))
+    }
+
+    private func executeCopyAction() {
+        onCopyValue()
+        
+        withAnimation(.snappy(duration: 0.15)) {
+            isCopied = true
         }
-        .buttonStyle(.plain)
-        .help(String(localized: "Copy value", comment: "Tree copy tooltip"))
-        .padding(.trailing, 8)
+        
+        Task {
+            try? await Task.sleep(for: .seconds(1.5))
+            withAnimation(.easeInOut(duration: 0.2)) {
+                isCopied = false
+            }
+        }
     }
 
     // MARK: Background / diff styling
@@ -259,21 +325,18 @@ private struct TreeNodeRow: View {
         if let kind = diffKind {
             switch paneRole {
             case .a:
-                // Pane A keeps the subtle tints — it's the "baseline" view.
                 switch kind {
                 case .added:   Color.vaultGreen.opacity(0.18)
                 case .removed: Color.vaultRed.opacity(0.18)
                 case .changed: Color.vaultPrimary.opacity(0.18)
                 }
             case .b:
-                // Pane B gets a slightly stronger fill that pairs with the
-                // 3px left bar drawn in the overlay.
                 diffAccentColor(for: kind).opacity(0.10)
             }
         } else if isMatchingSearch {
             Color.vaultPrimary.opacity(0.25)
         } else if isHovered {
-            Color.vaultBgCard
+            Color.vaultPrimary.opacity(0.06)
         } else {
             Color.clear
         }
@@ -299,9 +362,8 @@ private struct TreeNodeRow: View {
 // MARK: - JSONValue → copyable string
 
 extension JSONNode {
-    /// String to write to the pasteboard when the user copies this node's value.
-    /// Leaves return their raw representation (string WITHOUT quotes); arrays
-    /// and objects return a pretty-printed JSON subtree.
+    
+    
     func copyableValueString() -> String {
         switch value {
         case .null:           return "null"

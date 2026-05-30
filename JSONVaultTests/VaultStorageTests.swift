@@ -1,4 +1,4 @@
-// VaultStorageTests — integration tests for VaultStorage CRUD, export/import
+
 import XCTest
 @testable import JSONVault
 
@@ -92,7 +92,7 @@ final class VaultStorageTests: XCTestCase {
             _ = try await storage.updateEntry(id: UUID(), title: "X")
             XCTFail("Expected notFound error")
         } catch VaultStorage.StorageError.notFound {
-            // expected
+            
         }
     }
 
