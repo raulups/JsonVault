@@ -158,12 +158,13 @@ actor VaultStorage {
     }
 
     @discardableResult
-    func updateProject(id: UUID, name: String) throws -> Project {
+    func updateProject(id: UUID, name: String? = nil, color: FolderColor? = nil) throws -> Project {
         var vault = try loadAll()
         guard let index = vault.projects.firstIndex(where: { $0.id == id }) else {
             throw StorageError.notFound
         }
-        vault.projects[index].name = name
+        if let name  { vault.projects[index].name  = name }
+        if let color { vault.projects[index].color = color }
         vault.projects[index].updatedAt = .now
         let updated = vault.projects[index]
         try writeVaultData(vault)
@@ -199,12 +200,13 @@ actor VaultStorage {
     }
 
     @discardableResult
-    func updateFeature(id: UUID, name: String) throws -> Feature {
+    func updateFeature(id: UUID, name: String? = nil, color: FolderColor? = nil) throws -> Feature {
         var vault = try loadAll()
         guard let index = vault.features.firstIndex(where: { $0.id == id }) else {
             throw StorageError.notFound
         }
-        vault.features[index].name = name
+        if let name  { vault.features[index].name  = name }
+        if let color { vault.features[index].color = color }
         vault.features[index].updatedAt = .now
         let updated = vault.features[index]
         try writeVaultData(vault)

@@ -110,6 +110,10 @@ private struct SidebarView: View {
     @State private var creatingFeatureInProject: UUID? = nil
     @State private var newFeatureName = ""
 
+    // Drag-and-drop state
+    @State private var dropTargetFeatureId: UUID? = nil
+    @State private var isUnorganizedDropTarget = false
+
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
@@ -295,6 +299,7 @@ private struct SidebarView: View {
                                 creatingFeatureInProject = project.id
                                 newFeatureName = ""
                             },
+                            onRecolor: { color in Task { await vm.recolorProject(project, color: color) } },
                             onDelete: { Task { await vm.deleteProject(project) } }
                         )
 
@@ -332,6 +337,7 @@ private struct SidebarView: View {
                                         }
                                     ),
                                     isSelected: isFeatureSelected,
+                                    isDropTarget: dropTargetFeatureId == feature.id,
                                     onSelect: {
                                         vm.selectedProject = project
                                         vm.selectedFeature = feature
@@ -345,10 +351,18 @@ private struct SidebarView: View {
                                         vm.selectedFeature = feature
                                         vm.showingNewEntryPanel = true
                                     },
+                                    onRecolor: { color in Task { await vm.recolorFeature(feature, color: color) } },
                                     onDelete: { Task { await vm.deleteFeature(feature) } },
                                     availableProjects: vm.projects.filter { $0.id != project.id },
                                     onMoveToProject: { dest in Task { await vm.moveFeature(feature, toProject: dest) } }
                                 )
+                                .dropDestination(for: Entry.self) { entries, _ in
+                                    guard let entry = entries.first else { return false }
+                                    Task { await vm.moveEntry(entry, toFeature: feature.id) }
+                                    return true
+                                } isTargeted: { targeted in
+                                    dropTargetFeatureId = targeted ? feature.id : nil
+                                }
 
                                 if isFeatureExpanded {
                                     ForEach(vm.entries(for: feature)) { entry in
@@ -359,9 +373,18 @@ private struct SidebarView: View {
                         }
                     }
 
-                    // Unorganized section
-                    if !vm.unorganizedEntries.isEmpty {
-                        sectionHeader(String(localized: "Unorganized", comment: "Sidebar section header"))
+                    // Unorganized section — also a drop target
+                    if !vm.unorganizedEntries.isEmpty || isUnorganizedDropTarget {
+                        sectionHeader(
+                            String(localized: "Unorganized", comment: "Sidebar section header"),
+                            isDropTarget: isUnorganizedDropTarget
+                        )
+                        .dropDestination(for: Entry.self) { entries, _ in
+                            guard let entry = entries.first else { return false }
+                            Task { await vm.moveEntry(entry, toFeature: nil) }
+                            return true
+                        } isTargeted: { isUnorganizedDropTarget = $0 }
+
                         ForEach(vm.unorganizedEntries) { entry in
                             entryRow(entry)
                         }
@@ -393,19 +416,32 @@ private struct SidebarView: View {
     }
 
     @ViewBuilder
-    private func sectionHeader(_ title: String) -> some View {
+    private func sectionHeader(_ title: String, isDropTarget: Bool = false) -> some View {
         HStack {
             Text(title)
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(Color.vaultTextFaint)
+                .foregroundStyle(isDropTarget ? Color.vaultPrimary : Color.vaultTextFaint)
                 .textCase(.uppercase)
             Spacer()
+            if isDropTarget {
+                Image(systemName: "arrow.down.circle.fill")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.vaultPrimary)
+            }
         }
         .padding(.horizontal, 10)
         .padding(.top, 10)
         .padding(.bottom, 2)
+        .background(
+            isDropTarget
+                ? Color.vaultPrimary.opacity(0.08)
+                : Color.clear
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .animation(.easeInOut(duration: 0.15), value: isDropTarget)
     }
 
+    // Wrapper so inlineTextField callers stay unchanged
     @ViewBuilder
     private func inlineTextField(
         text: Binding<String>,
@@ -415,28 +451,13 @@ private struct SidebarView: View {
         onCommit: @escaping () -> Void,
         onCancel: @escaping () -> Void
     ) -> some View {
-        HStack(spacing: 6) {
-            Spacer().frame(width: indent)
-            Image(systemName: icon)
-                .font(.system(size: 11))
-                .foregroundStyle(Color.vaultTextDim)
-                .frame(width: 16)
-            TextField(placeholder, text: text)
-                .textFieldStyle(.plain)
-                .font(.system(size: 12))
-                .foregroundStyle(Color.vaultText)
-                .onSubmit { onCommit() }
-                .onExitCommand { onCancel() }
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .background(
-            RoundedRectangle(cornerRadius: 6)
-                .fill(Color.vaultPrimary.opacity(0.08))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6)
-                        .strokeBorder(Color.vaultPrimary.opacity(0.4), lineWidth: 1)
-                )
+        InlineTextField(
+            text: text,
+            placeholder: placeholder,
+            icon: icon,
+            indent: indent,
+            onCommit: onCommit,
+            onCancel: onCancel
         )
     }
 
@@ -492,6 +513,47 @@ private struct SidebarView: View {
         .onHover { hovering in
             withAnimation(.easeIn(duration: 0.15)) { isHovered = hovering }
         }
+    }
+}
+
+// MARK: - Inline text field with auto-focus
+
+private struct InlineTextField: View {
+    @Binding var text: String
+    let placeholder: String
+    let icon: String
+    let indent: CGFloat
+    let onCommit: () -> Void
+    let onCancel: () -> Void
+
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Spacer().frame(width: indent)
+            Image(systemName: icon)
+                .font(.system(size: 11))
+                .foregroundStyle(Color.vaultTextDim)
+                .frame(width: 16)
+            TextField(placeholder, text: $text)
+                .textFieldStyle(.plain)
+                .font(.system(size: 12))
+                .foregroundStyle(Color.vaultText)
+                .focused($focused)
+                .onSubmit { onCommit() }
+                .onExitCommand { onCancel() }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(Color.vaultPrimary.opacity(0.08))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(Color.vaultPrimary.opacity(0.4), lineWidth: 1)
+                )
+        )
+        .onAppear { focused = true }
     }
 }
 

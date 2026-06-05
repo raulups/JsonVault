@@ -44,6 +44,7 @@
 		AF0000000000000000000024 /* VaultData.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000024 /* VaultData.swift */; };
 		AF0000000000000000000025 /* ProjectRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000025 /* ProjectRowView.swift */; };
 		AF0000000000000000000026 /* FeatureRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000026 /* FeatureRowView.swift */; };
+		AF0000000000000000000027 /* FolderColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000027 /* FolderColor.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -97,6 +98,7 @@
 		AE0000000000000000000024 /* VaultData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultData.swift; sourceTree = "<group>"; };
 		AE0000000000000000000025 /* ProjectRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectRowView.swift; sourceTree = "<group>"; };
 		AE0000000000000000000026 /* FeatureRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureRowView.swift; sourceTree = "<group>"; };
+		AE0000000000000000000027 /* FolderColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderColor.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -162,6 +164,7 @@
 				AE0000000000000000000022 /* Project.swift */,
 				AE0000000000000000000023 /* Feature.swift */,
 				AE0000000000000000000024 /* VaultData.swift */,
+				AE0000000000000000000027 /* FolderColor.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -352,6 +355,7 @@
 				AF0000000000000000000024 /* VaultData.swift in Sources */,
 				AF0000000000000000000025 /* ProjectRowView.swift in Sources */,
 				AF0000000000000000000026 /* FeatureRowView.swift in Sources */,
+				AF0000000000000000000027 /* FolderColor.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

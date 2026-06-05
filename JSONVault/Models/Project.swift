@@ -5,13 +5,25 @@ import Foundation
 struct Project: Identifiable, Codable, Equatable {
     let id: UUID
     var name: String
+    var color: FolderColor
     var createdAt: Date
     var updatedAt: Date
 
-    init(id: UUID = UUID(), name: String, createdAt: Date = .now, updatedAt: Date = .now) {
+    init(id: UUID = UUID(), name: String, color: FolderColor = .gold, createdAt: Date = .now, updatedAt: Date = .now) {
         self.id = id
         self.name = name
+        self.color = color
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+    }
+
+    // Backward-compat: vaults saved before color field existed default to .gold
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id        = try c.decode(UUID.self, forKey: .id)
+        name      = try c.decode(String.self, forKey: .name)
+        color     = (try? c.decode(FolderColor.self, forKey: .color)) ?? .gold
+        createdAt = try c.decode(Date.self, forKey: .createdAt)
+        updatedAt = try c.decode(Date.self, forKey: .updatedAt)
     }
 }

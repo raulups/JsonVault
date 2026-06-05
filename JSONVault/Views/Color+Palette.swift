@@ -92,7 +92,19 @@ extension Color {
             : Color(hex: "#B19BFF")
     }
 
-    static let vaultPink = Color(hex: "#F2A6CE")
+    static let vaultPink   = Color(hex: "#F2A6CE")
+
+    static var vaultOrange: Color {
+        ThemeManager.shared.resolved == .light
+            ? Color(hex: "#C85A00")
+            : Color(hex: "#FF8C42")
+    }
+
+    static var vaultYellow: Color {
+        ThemeManager.shared.resolved == .light
+            ? Color(hex: "#A07C00")
+            : Color(hex: "#F5D060")
+    }
 
     // MARK: - Brackets / JSON syntax decoration
     

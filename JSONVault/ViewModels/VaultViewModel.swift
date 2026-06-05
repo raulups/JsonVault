@@ -332,6 +332,17 @@ final class VaultViewModel {
         }
     }
 
+    func recolorProject(_ project: Project, color: FolderColor) async {
+        do {
+            guard let updated = try await storage?.updateProject(id: project.id, color: color) else { return }
+            guard let idx = projects.firstIndex(where: { $0.id == updated.id }) else { return }
+            projects[idx] = updated
+            if selectedProject?.id == updated.id { selectedProject = updated }
+        } catch {
+            logger.error("recolorProject failed: \(error)")
+        }
+    }
+
     func deleteProject(_ project: Project) async {
         do {
             try await storage?.deleteProject(id: project.id)
@@ -369,6 +380,17 @@ final class VaultViewModel {
             if selectedFeature?.id == updated.id { selectedFeature = updated }
         } catch {
             logger.error("renameFeature failed: \(error)")
+        }
+    }
+
+    func recolorFeature(_ feature: Feature, color: FolderColor) async {
+        do {
+            guard let updated = try await storage?.updateFeature(id: feature.id, color: color) else { return }
+            guard let idx = features.firstIndex(where: { $0.id == updated.id }) else { return }
+            features[idx] = updated
+            if selectedFeature?.id == updated.id { selectedFeature = updated }
+        } catch {
+            logger.error("recolorFeature failed: \(error)")
         }
     }
 

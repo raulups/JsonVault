@@ -9,6 +9,7 @@ struct ProjectRowView: View {
     let onSelect: () -> Void
     let onRename: (String) -> Void
     let onAddFeature: () -> Void
+    let onRecolor: (FolderColor) -> Void
     let onDelete: () -> Void
 
     @State private var isHovered = false
@@ -17,7 +18,6 @@ struct ProjectRowView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            // Disclosure chevron
             Button {
                 withAnimation(.spring(duration: 0.2)) { isExpanded.toggle() }
             } label: {
@@ -31,7 +31,7 @@ struct ProjectRowView: View {
 
             Image(systemName: "folder.fill")
                 .font(.system(size: 11))
-                .foregroundStyle(isSelected ? Color.vaultGreen : Color.vaultTextDim)
+                .foregroundStyle(project.color.swiftUIColor)
                 .frame(width: 18)
 
             if isRenaming {
@@ -61,17 +61,14 @@ struct ProjectRowView: View {
             Spacer()
 
             if isHovered && !isRenaming {
-                HStack(spacing: 2) {
-                    // Add feature button
-                    Button { onAddFeature() } label: {
-                        Image(systemName: "plus")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(Color.vaultTextDim)
-                            .frame(width: 18, height: 18)
-                    }
-                    .buttonStyle(.plain)
-                    .help(String(localized: "Add feature", comment: "Project row button tooltip"))
+                Button { onAddFeature() } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(Color.vaultTextDim)
+                        .frame(width: 18, height: 18)
                 }
+                .buttonStyle(.plain)
+                .help(String(localized: "Add feature", comment: "Project row button tooltip"))
                 .transition(.opacity)
             }
         }
@@ -79,7 +76,7 @@ struct ProjectRowView: View {
         .padding(.vertical, 5)
         .background(
             RoundedRectangle(cornerRadius: 6)
-                .fill(isSelected ? Color.vaultPrimary.opacity(0.15) : (isHovered ? Color.white.opacity(0.04) : Color.clear))
+                .fill(isSelected ? project.color.swiftUIColor.opacity(0.15) : (isHovered ? Color.white.opacity(0.04) : Color.clear))
         )
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
@@ -90,6 +87,20 @@ struct ProjectRowView: View {
             Button(String(localized: "Rename", comment: "Project context menu")) {
                 isRenaming = true
                 renameText = project.name
+            }
+            Menu(String(localized: "Color", comment: "Project context menu — color submenu")) {
+                ForEach(FolderColor.allCases) { fc in
+                    Button {
+                        onRecolor(fc)
+                    } label: {
+                        Label {
+                            Text(fc.displayName)
+                        } icon: {
+                            Image(systemName: project.color == fc ? "checkmark.circle.fill" : "circle.fill")
+                                .foregroundStyle(fc.swiftUIColor)
+                        }
+                    }
+                }
             }
             Divider()
             Button(String(localized: "Delete Project", comment: "Project context menu"), role: .destructive) {

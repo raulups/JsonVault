@@ -6,9 +6,11 @@ struct FeatureRowView: View {
     let feature: Feature
     @Binding var isExpanded: Bool
     let isSelected: Bool
+    let isDropTarget: Bool
     let onSelect: () -> Void
     let onRename: (String) -> Void
     let onAddEntry: () -> Void
+    let onRecolor: (FolderColor) -> Void
     let onDelete: () -> Void
     let availableProjects: [Project]
     let onMoveToProject: (Project) -> Void
@@ -19,10 +21,8 @@ struct FeatureRowView: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            // indent
             Spacer().frame(width: 16)
 
-            // Disclosure chevron
             Button {
                 withAnimation(.spring(duration: 0.2)) { isExpanded.toggle() }
             } label: {
@@ -36,7 +36,7 @@ struct FeatureRowView: View {
 
             Image(systemName: "square.stack.3d.up.fill")
                 .font(.system(size: 10))
-                .foregroundStyle(isSelected ? Color.vaultGreen : Color.vaultTextDim.opacity(0.7))
+                .foregroundStyle(feature.color.swiftUIColor.opacity(isSelected ? 1.0 : 0.8))
                 .frame(width: 18)
 
             if isRenaming {
@@ -79,10 +79,8 @@ struct FeatureRowView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(
-            RoundedRectangle(cornerRadius: 6)
-                .fill(isSelected ? Color.vaultPrimary.opacity(0.12) : (isHovered ? Color.white.opacity(0.04) : Color.clear))
-        )
+        .background(dropBackground)
+        .overlay(dropBorder)
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
         .onTapGesture { onSelect() }
@@ -92,6 +90,20 @@ struct FeatureRowView: View {
             Button(String(localized: "Rename", comment: "Feature context menu")) {
                 isRenaming = true
                 renameText = feature.name
+            }
+            Menu(String(localized: "Color", comment: "Feature context menu — color submenu")) {
+                ForEach(FolderColor.allCases) { fc in
+                    Button {
+                        onRecolor(fc)
+                    } label: {
+                        Label {
+                            Text(fc.displayName)
+                        } icon: {
+                            Image(systemName: feature.color == fc ? "checkmark.circle.fill" : "circle.fill")
+                                .foregroundStyle(fc.swiftUIColor)
+                        }
+                    }
+                }
             }
             if !availableProjects.isEmpty {
                 Menu(String(localized: "Move to Project", comment: "Feature context menu")) {
@@ -104,6 +116,26 @@ struct FeatureRowView: View {
             Button(String(localized: "Delete Feature", comment: "Feature context menu"), role: .destructive) {
                 onDelete()
             }
+        }
+    }
+
+    // MARK: - Drop target visuals
+
+    @ViewBuilder
+    private var dropBackground: some View {
+        RoundedRectangle(cornerRadius: 6)
+            .fill(
+                isDropTarget
+                    ? feature.color.swiftUIColor.opacity(0.18)
+                    : (isSelected ? feature.color.swiftUIColor.opacity(0.12) : (isHovered ? Color.white.opacity(0.04) : Color.clear))
+            )
+    }
+
+    @ViewBuilder
+    private var dropBorder: some View {
+        if isDropTarget {
+            RoundedRectangle(cornerRadius: 6)
+                .strokeBorder(feature.color.swiftUIColor.opacity(0.7), lineWidth: 1.5)
         }
     }
 }
