@@ -92,7 +92,7 @@ final class NewEntryPanelViewModel {
 
     // MARK: - Actions
 
-    func buildEntry() async -> Entry? {
+    func buildEntry(featureId: UUID? = nil) async -> Entry? {
         guard statusKind == .ok,
               let value = parsedValue,
               !cleanedJSON.isEmpty else { return nil }
@@ -100,7 +100,7 @@ final class NewEntryPanelViewModel {
         let finalTitle = trimmedTitle.isEmpty
             ? String(localized: "Untitled JSON", comment: "Default New Entry title")
             : trimmedTitle
-        return Entry(title: finalTitle, cleaned: cleanedJSON, rawValue: value)
+        return Entry(title: finalTitle, cleaned: cleanedJSON, rawValue: value, featureId: featureId)
     }
 
     func copyToClipboard() {

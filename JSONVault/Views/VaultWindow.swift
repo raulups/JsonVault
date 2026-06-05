@@ -100,12 +100,22 @@ private struct SidebarView: View {
     @Bindable var vm: VaultViewModel
     @State private var isHovered = false
 
+    // Tree expand/collapse state
+    @State private var expandedProjects: Set<UUID> = []
+    @State private var expandedFeatures: Set<UUID> = []
+
+    // Inline creation state
+    @State private var creatingProject = false
+    @State private var newProjectName = ""
+    @State private var creatingFeatureInProject: UUID? = nil
+    @State private var newFeatureName = ""
+
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 0) {
                 searchBar
-                NewEntryButton(vm: vm)
-                entryArea
+                actionBar
+                contentArea
                 Rectangle().fill(Color.vaultBorder).frame(height: 1)
                 importExportBar
                 Divider().opacity(0.3)
@@ -122,46 +132,8 @@ private struct SidebarView: View {
         .background(Color(red: 20 / 255.0, green: 17 / 255.0, blue: 14 / 255.0))
     }
 
-    private struct NewEntryButton: View {
-        @Bindable var vm: VaultViewModel
-        @State private var isHovered = false
+    // MARK: - Search bar
 
-        var body: some View {
-            Button(action: { vm.showingNewEntryPanel = true }) {
-                HStack(spacing: 6) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .semibold))
-                    Text(String(localized: "New Entry", comment: "Sidebar new entry button"))
-                        .font(.system(size: 12, weight: .semibold))
-                }
-            }
-            .buttonStyle(VaultOutlineButtonStyle(isHovered: isHovered))
-            .onHover { isHovered = $0 }
-            .padding(.horizontal, 10)
-            .padding(.bottom, 4)
-        }
-    }
-
-    struct VaultOutlineButtonStyle: ButtonStyle {
-        let isHovered: Bool
-
-        func makeBody(configuration: Configuration) -> some View {
-            configuration.label
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-                .foregroundStyle(configuration.isPressed ? Color.vaultBgDeep : Color.vaultPrimary)
-                .background(
-                    configuration.isPressed ? Color.vaultPrimary :
-                    isHovered ? Color.vaultPrimary.opacity(0.12) : Color.clear
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10)
-                        .strokeBorder(Color.vaultPrimary, lineWidth: 1)
-                )
-        }
-    }
-    
     private var searchBar: some View {
         HStack(spacing: 7) {
             Image(systemName: "magnifyingglass")
@@ -186,40 +158,79 @@ private struct SidebarView: View {
         .padding(10)
     }
 
-    @ViewBuilder
-    private var entryArea: some View {
-        if vm.isLoading {
-            VaultLoadingView(message: String(localized: "Loading entries…", comment: "Sidebar loading"))
-        } else if vm.filteredEntries.isEmpty {
-            VStack(spacing: 10) {
-                Image(systemName: "tray")
-                    .font(.system(size: 26, weight: .light))
-                    .foregroundStyle(Color.vaultPrimary.opacity(0.3))
-                Text(String(localized: "No Entries", comment: "Empty state title"))
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color.vaultTextDim)
-                Text(String(localized: "Save a JSON payload from the menu bar.", comment: "Empty state description"))
-                    .font(.system(size: 11))
-                    .foregroundStyle(Color.vaultTextFaint)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
+    // MARK: - Action bar (New Project + New Entry)
+
+    private var actionBar: some View {
+        HStack(spacing: 6) {
+            // New Project
+            Button {
+                creatingProject = true
+                newProjectName = ""
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "folder.badge.plus")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text(String(localized: "Project", comment: "New project button"))
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 7)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .buttonStyle(VaultOutlineButtonStyle())
+
+            // New Entry (context-aware: goes into selectedFeature if set)
+            Button { vm.showingNewEntryPanel = true } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text(String(localized: "Entry", comment: "New entry button"))
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 7)
+            }
+            .buttonStyle(VaultOutlineButtonStyle())
+        }
+        .padding(.horizontal, 10)
+        .padding(.bottom, 6)
+    }
+
+    struct VaultOutlineButtonStyle: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .foregroundStyle(configuration.isPressed ? Color.vaultBgDeep : Color.vaultPrimary)
+                .background(configuration.isPressed ? Color.vaultPrimary : Color.clear)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(Color.vaultPrimary.opacity(0.6), lineWidth: 1)
+                )
+        }
+    }
+
+    // MARK: - Content area
+
+    @ViewBuilder
+    private var contentArea: some View {
+        if vm.isLoading {
+            VaultLoadingView(message: String(localized: "Loading…", comment: "Sidebar loading"))
+        } else if !vm.searchQuery.isEmpty {
+            searchResultsArea
+        } else {
+            treeArea
+        }
+    }
+
+    // Flat results when searching
+    @ViewBuilder
+    private var searchResultsArea: some View {
+        if vm.filteredEntries.isEmpty {
+            emptyState(message: String(localized: "No results", comment: "Empty search"))
         } else {
             ScrollView {
                 LazyVStack(spacing: 2) {
                     ForEach(vm.filteredEntries) { entry in
-                        EntryRowView(
-                            entry: entry,
-                            isSelectedA: vm.selectedEntryA?.id == entry.id,
-                            isSelectedB: vm.selectedEntryB?.id == entry.id,
-                            onSelectA: { vm.selectEntryA(entry) },
-                            onSelectB: { vm.selectEntryB(entry) },
-                            onToggleStar: { Task { await vm.toggleStar(entry) } },
-                            onRename: { newTitle in Task { await vm.renameEntry(entry, title: newTitle) } },
-                            onDuplicate: { Task { await vm.duplicateEntry(entry) } },
-                            onDelete: { Task { await vm.deleteEntry(entry) } }
-                        )
+                        entryRow(entry)
                     }
                 }
                 .padding(.horizontal, 6)
@@ -228,6 +239,223 @@ private struct SidebarView: View {
             .frame(maxHeight: .infinity)
         }
     }
+
+    // Tree: projects → features → entries + unorganized section
+    @ViewBuilder
+    private var treeArea: some View {
+        let hasAnything = !vm.projects.isEmpty || !vm.unorganizedEntries.isEmpty
+        if !hasAnything && !creatingProject {
+            emptyState(message: String(localized: "No projects yet.\nClick «Project» to create one.", comment: "Empty tree state"))
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 1) {
+                    // Inline new-project field
+                    if creatingProject {
+                        inlineTextField(
+                            text: $newProjectName,
+                            placeholder: String(localized: "Project name", comment: "New project placeholder"),
+                            icon: "folder.fill",
+                            indent: 0
+                        ) {
+                            let name = newProjectName.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if !name.isEmpty {
+                                Task { await vm.createProject(name: name) }
+                            }
+                            creatingProject = false
+                        } onCancel: {
+                            creatingProject = false
+                        }
+                    }
+
+                    // Projects
+                    ForEach(vm.projects) { project in
+                        let isProjectExpanded = expandedProjects.contains(project.id)
+                        let isProjectSelected = vm.selectedProject?.id == project.id && vm.selectedFeature == nil
+
+                        ProjectRowView(
+                            project: project,
+                            isExpanded: Binding(
+                                get: { expandedProjects.contains(project.id) },
+                                set: { expanded in
+                                    if expanded { expandedProjects.insert(project.id) }
+                                    else { expandedProjects.remove(project.id) }
+                                }
+                            ),
+                            isSelected: isProjectSelected,
+                            onSelect: {
+                                vm.selectedProject = project
+                                vm.selectedFeature = nil
+                                withAnimation(.spring(duration: 0.2)) {
+                                    expandedProjects.insert(project.id)
+                                }
+                            },
+                            onRename: { name in Task { await vm.renameProject(project, name: name) } },
+                            onAddFeature: {
+                                expandedProjects.insert(project.id)
+                                creatingFeatureInProject = project.id
+                                newFeatureName = ""
+                            },
+                            onDelete: { Task { await vm.deleteProject(project) } }
+                        )
+
+                        if isProjectExpanded {
+                            // Inline new-feature field
+                            if creatingFeatureInProject == project.id {
+                                inlineTextField(
+                                    text: $newFeatureName,
+                                    placeholder: String(localized: "Feature name", comment: "New feature placeholder"),
+                                    icon: "square.stack.3d.up.fill",
+                                    indent: 34
+                                ) {
+                                    let name = newFeatureName.trimmingCharacters(in: .whitespacesAndNewlines)
+                                    if !name.isEmpty {
+                                        Task { await vm.createFeature(name: name, inProject: project) }
+                                    }
+                                    creatingFeatureInProject = nil
+                                } onCancel: {
+                                    creatingFeatureInProject = nil
+                                }
+                            }
+
+                            // Features inside project
+                            ForEach(vm.features(for: project)) { feature in
+                                let isFeatureExpanded = expandedFeatures.contains(feature.id)
+                                let isFeatureSelected = vm.selectedFeature?.id == feature.id
+
+                                FeatureRowView(
+                                    feature: feature,
+                                    isExpanded: Binding(
+                                        get: { expandedFeatures.contains(feature.id) },
+                                        set: { expanded in
+                                            if expanded { expandedFeatures.insert(feature.id) }
+                                            else { expandedFeatures.remove(feature.id) }
+                                        }
+                                    ),
+                                    isSelected: isFeatureSelected,
+                                    onSelect: {
+                                        vm.selectedProject = project
+                                        vm.selectedFeature = feature
+                                        withAnimation(.spring(duration: 0.2)) {
+                                            expandedFeatures.insert(feature.id)
+                                        }
+                                    },
+                                    onRename: { name in Task { await vm.renameFeature(feature, name: name) } },
+                                    onAddEntry: {
+                                        vm.selectedProject = project
+                                        vm.selectedFeature = feature
+                                        vm.showingNewEntryPanel = true
+                                    },
+                                    onDelete: { Task { await vm.deleteFeature(feature) } },
+                                    availableProjects: vm.projects.filter { $0.id != project.id },
+                                    onMoveToProject: { dest in Task { await vm.moveFeature(feature, toProject: dest) } }
+                                )
+
+                                if isFeatureExpanded {
+                                    ForEach(vm.entries(for: feature)) { entry in
+                                        entryRow(entry, indent: 32)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Unorganized section
+                    if !vm.unorganizedEntries.isEmpty {
+                        sectionHeader(String(localized: "Unorganized", comment: "Sidebar section header"))
+                        ForEach(vm.unorganizedEntries) { entry in
+                            entryRow(entry)
+                        }
+                    }
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 4)
+            }
+            .frame(maxHeight: .infinity)
+        }
+    }
+
+    // MARK: - Helpers
+
+    @ViewBuilder
+    private func entryRow(_ entry: Entry, indent: CGFloat = 0) -> some View {
+        EntryRowView(
+            entry: entry,
+            isSelectedA: vm.selectedEntryA?.id == entry.id,
+            isSelectedB: vm.selectedEntryB?.id == entry.id,
+            onSelectA: { vm.selectEntryA(entry) },
+            onSelectB: { vm.selectEntryB(entry) },
+            onToggleStar: { Task { await vm.toggleStar(entry) } },
+            onRename: { newTitle in Task { await vm.renameEntry(entry, title: newTitle) } },
+            onDuplicate: { Task { await vm.duplicateEntry(entry) } },
+            onDelete: { Task { await vm.deleteEntry(entry) } }
+        )
+        .padding(.leading, indent)
+    }
+
+    @ViewBuilder
+    private func sectionHeader(_ title: String) -> some View {
+        HStack {
+            Text(title)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(Color.vaultTextFaint)
+                .textCase(.uppercase)
+            Spacer()
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, 10)
+        .padding(.bottom, 2)
+    }
+
+    @ViewBuilder
+    private func inlineTextField(
+        text: Binding<String>,
+        placeholder: String,
+        icon: String,
+        indent: CGFloat,
+        onCommit: @escaping () -> Void,
+        onCancel: @escaping () -> Void
+    ) -> some View {
+        HStack(spacing: 6) {
+            Spacer().frame(width: indent)
+            Image(systemName: icon)
+                .font(.system(size: 11))
+                .foregroundStyle(Color.vaultTextDim)
+                .frame(width: 16)
+            TextField(placeholder, text: text)
+                .textFieldStyle(.plain)
+                .font(.system(size: 12))
+                .foregroundStyle(Color.vaultText)
+                .onSubmit { onCommit() }
+                .onExitCommand { onCancel() }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(Color.vaultPrimary.opacity(0.08))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(Color.vaultPrimary.opacity(0.4), lineWidth: 1)
+                )
+        )
+    }
+
+    @ViewBuilder
+    private func emptyState(message: String) -> some View {
+        VStack(spacing: 10) {
+            Image(systemName: "tray")
+                .font(.system(size: 26, weight: .light))
+                .foregroundStyle(Color.vaultPrimary.opacity(0.3))
+            Text(message)
+                .font(.system(size: 11))
+                .foregroundStyle(Color.vaultTextFaint)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 24)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // MARK: - Import/export bar
 
     private var importExportBar: some View {
         HStack {
@@ -250,10 +478,8 @@ private struct SidebarView: View {
             HStack(spacing: 5) {
                 Text("\u{2615}")
                     .font(.system(size: 10))
-                
                 Text(String(localized: "Buy me a coffee", comment: "Sidebar support link"))
                     .font(.system(size: 10))
-                    // Si está en hover se pone amarillo, si no, usa tu color por defecto
                     .foregroundStyle(isHovered ? Color.yellow : Color.vaultTextFaint)
             }
             .padding(.vertical, 6)
@@ -264,9 +490,7 @@ private struct SidebarView: View {
         .opacity(isHovered ? 0.9 : 0.5)
         .help(String(localized: "Support JSON Vault development", comment: "Coffee tooltip"))
         .onHover { hovering in
-            withAnimation(.easeIn(duration: 0.15)) {
-                isHovered = hovering
-            }
+            withAnimation(.easeIn(duration: 0.15)) { isHovered = hovering }
         }
     }
 }

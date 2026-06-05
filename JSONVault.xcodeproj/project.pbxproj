@@ -39,6 +39,11 @@
 		AF000000000000000000001F /* NewEntryPanelViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE000000000000000000001F /* NewEntryPanelViewModel.swift */; };
 		AF0000000000000000000020 /* NewEntryPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000020 /* NewEntryPanel.swift */; };
 		AF0000000000000000000021 /* VaultLoadingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000021 /* VaultLoadingView.swift */; };
+		AF0000000000000000000022 /* Project.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000022 /* Project.swift */; };
+		AF0000000000000000000023 /* Feature.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000023 /* Feature.swift */; };
+		AF0000000000000000000024 /* VaultData.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000024 /* VaultData.swift */; };
+		AF0000000000000000000025 /* ProjectRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000025 /* ProjectRowView.swift */; };
+		AF0000000000000000000026 /* FeatureRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE0000000000000000000026 /* FeatureRowView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -87,6 +92,11 @@
 		AE000000000000000000001F /* NewEntryPanelViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewEntryPanelViewModel.swift; sourceTree = "<group>"; };
 		AE0000000000000000000020 /* NewEntryPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewEntryPanel.swift; sourceTree = "<group>"; };
 		AE0000000000000000000021 /* VaultLoadingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultLoadingView.swift; sourceTree = "<group>"; };
+		AE0000000000000000000022 /* Project.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Project.swift; sourceTree = "<group>"; };
+		AE0000000000000000000023 /* Feature.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Feature.swift; sourceTree = "<group>"; };
+		AE0000000000000000000024 /* VaultData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VaultData.swift; sourceTree = "<group>"; };
+		AE0000000000000000000025 /* ProjectRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectRowView.swift; sourceTree = "<group>"; };
+		AE0000000000000000000026 /* FeatureRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureRowView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -149,6 +159,9 @@
 				AE0000000000000000000006 /* CleanResult.swift */,
 				AE0000000000000000000007 /* DiffResult.swift */,
 				AE0000000000000000000008 /* JSONNode.swift */,
+				AE0000000000000000000022 /* Project.swift */,
+				AE0000000000000000000023 /* Feature.swift */,
+				AE0000000000000000000024 /* VaultData.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -190,6 +203,8 @@
 				AE000000000000000000001E /* TitlebarAccessoryView.swift */,
 				AE0000000000000000000020 /* NewEntryPanel.swift */,
 				AE0000000000000000000021 /* VaultLoadingView.swift */,
+				AE0000000000000000000025 /* ProjectRowView.swift */,
+				AE0000000000000000000026 /* FeatureRowView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -332,6 +347,11 @@
 				AF000000000000000000001F /* NewEntryPanelViewModel.swift in Sources */,
 				AF0000000000000000000020 /* NewEntryPanel.swift in Sources */,
 				AF0000000000000000000021 /* VaultLoadingView.swift in Sources */,
+				AF0000000000000000000022 /* Project.swift in Sources */,
+				AF0000000000000000000023 /* Feature.swift in Sources */,
+				AF0000000000000000000024 /* VaultData.swift in Sources */,
+				AF0000000000000000000025 /* ProjectRowView.swift in Sources */,
+				AF0000000000000000000026 /* FeatureRowView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
