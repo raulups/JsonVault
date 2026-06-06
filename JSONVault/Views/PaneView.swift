@@ -225,7 +225,7 @@ struct PaneView: View {
             Button {
                 onClose()
             } label: {
-                Label(String(localized: "Close pane", comment: "Overflow menu"),
+                Label(String(localized: "Close panel", comment: "Overflow menu"),
                       systemImage: "xmark")
             }
         } label: {
@@ -631,6 +631,6 @@ private struct ClosePaneButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
-        .help(String(localized: "Close pane", comment: "Pane close tooltip"))
+        .help(String(localized: "Close panel", comment: "Pane close tooltip"))
     }
 }
