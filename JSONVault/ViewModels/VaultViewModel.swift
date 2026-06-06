@@ -239,7 +239,6 @@ final class VaultViewModel {
         guard let storage else { return }
         do {
             try await storage.saveEntry(entry)
-            await refreshAll()
             selectEntryA(entry)
             NotificationCenter.default.post(name: .vaultEntrySaved, object: nil)
         } catch {
