@@ -16,7 +16,7 @@ struct VaultWindow: View {
             
             HStack {
                 TitlebarLeadingView(sidebarVisible: $vm.sidebarVisible)
-                    .padding(.leading, 76) 
+                    .padding(.leading, 76)
                 
                 Spacer()
             }
@@ -252,7 +252,7 @@ private struct SidebarView: View {
             emptyState(message: String(localized: "No projects yet.\nClick «Project» to create one.", comment: "Empty tree state"))
         } else {
             ScrollView {
-                LazyVStack(spacing: 1) {
+                LazyVStack(spacing: 2) {
                     // Inline new-project field
                     if creatingProject {
                         inlineTextField(
@@ -290,7 +290,11 @@ private struct SidebarView: View {
                                 vm.selectedProject = project
                                 vm.selectedFeature = nil
                                 withAnimation(.spring(duration: 0.2)) {
-                                    expandedProjects.insert(project.id)
+                                    if expandedProjects.contains(project.id) {
+                                        expandedProjects.remove(project.id)
+                                    } else {
+                                        expandedProjects.insert(project.id)
+                                    }
                                 }
                             },
                             onRename: { name in Task { await vm.renameProject(project, name: name) } },
@@ -342,7 +346,11 @@ private struct SidebarView: View {
                                         vm.selectedProject = project
                                         vm.selectedFeature = feature
                                         withAnimation(.spring(duration: 0.2)) {
-                                            expandedFeatures.insert(feature.id)
+                                            if expandedFeatures.contains(feature.id) {
+                                                expandedFeatures.remove(feature.id)
+                                            } else {
+                                                expandedFeatures.insert(feature.id)
+                                            }
                                         }
                                     },
                                     onRename: { name in Task { await vm.renameFeature(feature, name: name) } },
