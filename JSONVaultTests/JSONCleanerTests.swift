@@ -235,4 +235,104 @@ final class JSONCleanerTests: XCTestCase {
         XCTAssertTrue(result.cleaned.contains("\"outer\""),
                       "Expected outer object, got: \(result.cleaned)")
     }
+
+    // MARK: - 19+. Fidelity (the cleaner must never alter data)
+
+    func testIntegerOneIsNotTurnedIntoBoolean() {
+        let result = clean(#"{"count":1,"zero":0,"flag":true}"#)
+        XCTAssertEqual(result.value?["count"], .number("1"))
+        XCTAssertEqual(result.value?["zero"], .number("0"))
+        XCTAssertEqual(result.value?["flag"], .bool(true))
+    }
+
+    func testNumberLiteralsArePreserved() {
+        let result = clean(#"{"price":1234.50,"big":12345678901234567890,"exp":1e-7}"#)
+        XCTAssertTrue(result.cleaned.contains("1234.50"), result.cleaned)
+        XCTAssertTrue(result.cleaned.contains("12345678901234567890"), result.cleaned)
+        XCTAssertTrue(result.cleaned.contains("1e-7"), result.cleaned)
+    }
+
+    func testKeyOrderIsPreserved() {
+        let result = clean(#"{"zeta":1,"alpha":2,"mid":3}"#)
+        let z = result.cleaned.range(of: "zeta")
+        let a = result.cleaned.range(of: "alpha")
+        let m = result.cleaned.range(of: "mid")
+        XCTAssertNotNil(z); XCTAssertNotNil(a); XCTAssertNotNil(m)
+        if let z, let a, let m {
+            XCTAssertTrue(z.lowerBound < a.lowerBound && a.lowerBound < m.lowerBound, result.cleaned)
+        }
+    }
+
+    func testSlashesAreNotEscaped() {
+        let result = clean(#"{"url":"https://example.com/a/b"}"#)
+        XCTAssertTrue(result.cleaned.contains("https://example.com/a/b"), result.cleaned)
+    }
+
+    func testSmartQuotesInsideValidStringsAreKept() {
+        let result = clean("{\"q\":\"He said \u{201C}hi\u{201D}\"}")
+        XCTAssertTrue(result.ok)
+        XCTAssertTrue(result.transforms.isEmpty, "\(result.transforms)")
+        XCTAssertEqual(result.value?["q"], .string("He said \u{201C}hi\u{201D}"))
+    }
+
+    func testTrailingCommaRepairDoesNotTouchStrings() {
+        let result = clean(#"{"s":"a, }","b":1,}"#)
+        XCTAssertTrue(result.ok, "error: \(result.error ?? "none")")
+        XCTAssertEqual(result.value?["s"], .string("a, }"))
+        XCTAssertTrue(result.transforms.contains("removed_trailing_commas"))
+    }
+
+    // MARK: - Never return a silent fragment
+
+    func testTruncatedJSONIsAnErrorNotAFragment() {
+        let result = clean(#"Response: {"user":{"id":1,"name":"Ann"},"items":[1,2,3"#)
+        XCTAssertFalse(result.ok, "Got fragment: \(result.cleaned)")
+        XCTAssertNotNil(result.error)
+    }
+
+    func testBrokenJSONIsAnErrorNotAFragment() {
+        let result = clean(#"{"meta":{"v":1},"msg":"he said "hi" loudly","extra":{"k":2}}"#)
+        XCTAssertFalse(result.ok, "Got fragment: \(result.cleaned)")
+        XCTAssertNotNil(result.error)
+    }
+
+    // MARK: - Escaped / stringified payloads
+
+    func testEscapedJSONInLogLine() {
+        let result = clean(#"D/Api: body={\"a\":\"b\",\"n\":2}"#)
+        XCTAssertTrue(result.ok, "error: \(result.error ?? "none")")
+        XCTAssertEqual(result.value?["a"], .string("b"))
+        XCTAssertTrue(result.transforms.contains("unescaped_json"), "\(result.transforms)")
+    }
+
+    func testStringifiedJSONIsUnwrapped() {
+        let result = clean(#""{\"a\":1}""#)
+        XCTAssertTrue(result.ok)
+        XCTAssertEqual(result.value?["a"], .number("1"))
+        XCTAssertTrue(result.transforms.contains("unwrapped_string"))
+    }
+
+    // MARK: - Logcat variants
+
+    func testInterleavedLogcatLinesFromOtherTagsAreIgnored() {
+        let raw = """
+        2026-05-26 10:22:56.521  4020-4073  okhttp.OkHttpClient  com.example.app  I  {"a":"foo","b":{"cod
+        2026-05-26 10:22:56.522  4020-4099  Choreographer        com.example.app  I  Skipped 30 frames!
+        2026-05-26 10:22:56.523  4020-4073  okhttp.OkHttpClient  com.example.app  I  e":"BAR"}}
+        """
+        let result = clean(raw)
+        XCTAssertTrue(result.ok, "error: \(result.error ?? "none")")
+        XCTAssertEqual(result.value?["b"]?["code"], .string("BAR"))
+    }
+
+    func testAdbThreadtimeFormat() {
+        let raw = """
+        05-26 10:22:56.521  4020  4073 I okhttp.OkHttpClient: {"status":"ok",
+        05-26 10:22:56.522  4020  4073 I okhttp.OkHttpClient: "items":[1,2]}
+        """
+        let result = clean(raw)
+        XCTAssertTrue(result.ok, "error: \(result.error ?? "none")")
+        XCTAssertTrue(result.transforms.contains("stripped_logcat"))
+        XCTAssertEqual(result.value?["items"], .array([.number("1"), .number("2")]))
+    }
 }

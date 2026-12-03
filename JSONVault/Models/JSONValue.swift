@@ -1,60 +1,80 @@
+// Order-preserving JSON value model. Numbers keep their original literal so nothing is reformatted.
 
 import Foundation
 
-indirect enum JSONValue: Codable, Equatable, Sendable {
+indirect enum JSONValue: Hashable, Sendable {
     case null
     case bool(Bool)
-    case integer(Int)
-    case double(Double)
+    /// Original number literal (e.g. "1.0", "1e10", "12345678901234567890").
+    case number(String)
     case string(String)
     case array([JSONValue])
-    case object([String: JSONValue])
+    case object([JSONMember])
 
-    // MARK: Codable
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.singleValueContainer()
-        if c.decodeNil() {
-            self = .null
-            return
-        }
-        if let v = try? c.decode(Bool.self)   { self = .bool(v);    return }
-        if let v = try? c.decode(Int.self)    { self = .integer(v); return }
-        if let v = try? c.decode(Double.self) { self = .double(v);  return }
-        if let v = try? c.decode(String.self) { self = .string(v);  return }
-        if let v = try? c.decode([JSONValue].self)         { self = .array(v);  return }
-        if let v = try? c.decode([String: JSONValue].self) { self = .object(v); return }
-        throw DecodingError.dataCorruptedError(
-            in: c, debugDescription: "Cannot decode JSONValue"
-        )
-    }
-
-    func encode(to encoder: Encoder) throws {
-        var c = encoder.singleValueContainer()
+    var isContainer: Bool {
         switch self {
-        case .null:           try c.encodeNil()
-        case .bool(let v):    try c.encode(v)
-        case .integer(let v): try c.encode(v)
-        case .double(let v):  try c.encode(v)
-        case .string(let v):  try c.encode(v)
-        case .array(let v):   try c.encode(v)
-        case .object(let v):  try c.encode(v)
+        case .array, .object: return true
+        default:              return false
         }
     }
 
-    // MARK: Conversion from Any
+    var childCount: Int {
+        switch self {
+        case .array(let a):  return a.count
+        case .object(let o): return o.count
+        default:             return 0
+        }
+    }
 
-    
-    static func from(any value: Any) -> JSONValue {
-        switch value {
-        case is NSNull:               return .null
-        case let b as Bool:           return .bool(b)
-        case let n as Int:            return .integer(n)
-        case let n as Double:         return .double(n)
-        case let s as String:         return .string(s)
-        case let a as [Any]:          return .array(a.map { from(any: $0) })
-        case let d as [String: Any]:  return .object(d.mapValues { from(any: $0) })
-        default:                      return .null
+    /// Value of the first member named `key` when this is an object.
+    subscript(key: String) -> JSONValue? {
+        guard case .object(let members) = self else { return nil }
+        return members.first { $0.key == key }?.value
+    }
+}
+
+struct JSONMember: Hashable, Sendable {
+    let key: String
+    let value: JSONValue
+}
+
+/// Parsed document with reference identity, so views can detect a new document in O(1)
+/// instead of deep-comparing potentially huge values.
+final class JSONDocument: Sendable {
+    let value: JSONValue
+    init(_ value: JSONValue) { self.value = value }
+}
+
+// MARK: - JSONPath
+
+enum JSONPath {
+    static let root = "$"
+
+    static func child(_ parent: String, key: String) -> String {
+        if isIdentifier(key) { return "\(parent).\(key)" }
+        let escaped = key
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "'", with: "\\'")
+        return "\(parent)['\(escaped)']"
+    }
+
+    static func child(_ parent: String, index: Int) -> String {
+        "\(parent)[\(index)]"
+    }
+
+    /// True when `path` is `ancestor` itself or lies below it.
+    static func isDescendant(_ path: String, of ancestor: String) -> Bool {
+        guard path.hasPrefix(ancestor) else { return false }
+        let rest = path.dropFirst(ancestor.count)
+        return rest.isEmpty || rest.hasPrefix(".") || rest.hasPrefix("[")
+    }
+
+    private static func isIdentifier(_ key: String) -> Bool {
+        guard let first = key.unicodeScalars.first,
+              first == "_" || first == "$" || CharacterSet.letters.contains(first)
+        else { return false }
+        return key.unicodeScalars.allSatisfy {
+            $0 == "_" || $0 == "$" || CharacterSet.alphanumerics.contains($0)
         }
     }
 }

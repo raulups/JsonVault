@@ -18,23 +18,14 @@ final class PopoverViewModel {
     var title: String = ""
     var status: Status = .waiting
     var cleanedJSON: String = ""
-    var parsedValue: JSONValue? = nil
     var saveConfirmed = false
 
-    
     var isCleaning: Bool = false
 
-    
-    var treeRoot: JSONNode? = nil
-    var expandedPaths: Set<String> = []
-
-    
-    var lastValidTreeRoot: JSONNode? = nil
-
-    var visibleTreeNodes: [JSONNode] {
-        guard let root = treeRoot else { return [] }
-        return JSONTreeBuilder.visibleNodes(roots: [root], expanded: expandedPaths)
-    }
+    /// Current parsed document (nil while invalid).
+    var document: JSONDocument? = nil
+    /// Last valid document, kept dimmed while the user is mid-edit.
+    var lastValidDocument: JSONDocument? = nil
 
     private let logger = Logger(subsystem: "com.raul.jsonvault", category: "PopoverViewModel")
     private var debounceTask: Task<Void, Never>?
@@ -55,51 +46,49 @@ final class PopoverViewModel {
         guard !trimmed.isEmpty else {
             status = .waiting
             cleanedJSON = ""
-            parsedValue = nil
-            treeRoot = nil
-            lastValidTreeRoot = nil
-            expandedPaths = []
+            document = nil
+            lastValidDocument = nil
             isCleaning = false
             return
         }
         isCleaning = true
+        let input = rawInput
         debounceTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(180))
+            guard !Task.isCancelled else { return }
+            let result = await Task.detached(priority: .userInitiated) { JSONCleaner.clean(input) }.value
             guard !Task.isCancelled, let self else { return }
-            self.runClean()
+            self.apply(result)
             self.isCleaning = false
         }
     }
 
-    private func runClean() {
-        let result = JSONCleaner.clean(rawInput)
-        if result.ok, let any = result.value {
+    private func apply(_ result: CleanResult) {
+        if result.ok, let value = result.value {
             cleanedJSON = result.cleaned
-            let value = JSONValue.from(any: any)
-            parsedValue = value
             status = result.transforms.isEmpty ? .valid : .cleaned(result.transforms)
-            buildTree(from: value)
+            let doc = JSONDocument(value)
+            document = doc
+            lastValidDocument = doc
             if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 title = autoTitle(from: value)
             }
         } else {
             cleanedJSON = ""
-            parsedValue = nil
-            treeRoot = nil
-            expandedPaths = []
+            document = nil
             status = .invalid(result.error ?? String(localized: "Invalid JSON", comment: "Error status"))
         }
     }
 
     private func autoTitle(from value: JSONValue) -> String {
         switch value {
-        case .object(let d):
+        case .object(let members):
             for candidate in ["name", "title", "type", "event", "action", "kind"] {
-                if let v = d[candidate], case .string(let s) = v, !s.isEmpty {
+                if case .string(let s) = value[candidate], !s.isEmpty {
                     return s
                 }
             }
-            if let first = d.keys.sorted().first {
+            if let first = members.first?.key {
                 return first.prefix(1).uppercased() + first.dropFirst()
             }
             return "Object"
@@ -110,32 +99,6 @@ final class PopoverViewModel {
         }
     }
 
-    private func buildTree(from value: JSONValue) {
-        let root = JSONTreeBuilder.build(value: value)
-        treeRoot = root
-        lastValidTreeRoot = root
-        expandedPaths = JSONTreeBuilder.allContainerPaths(root)
-    }
-
-    // MARK: - Tree Interaction
-
-    func toggleNode(path: String) {
-        if expandedPaths.contains(path) {
-            expandedPaths.remove(path)
-        } else {
-            expandedPaths.insert(path)
-        }
-    }
-
-    func expandAll() {
-        guard let root = treeRoot else { return }
-        expandedPaths = JSONTreeBuilder.allContainerPaths(root)
-    }
-
-    func collapseAll() {
-        expandedPaths = []
-    }
-
     // MARK: - Actions
 
     func clear() {
@@ -143,10 +106,8 @@ final class PopoverViewModel {
         rawInput = ""
         title = ""
         cleanedJSON = ""
-        parsedValue = nil
-        treeRoot = nil
-        lastValidTreeRoot = nil
-        expandedPaths = []
+        document = nil
+        lastValidDocument = nil
         status = .waiting
         isCleaning = false
     }
@@ -159,8 +120,8 @@ final class PopoverViewModel {
 
     func save() async {
         NSLog("[JSONVault] PopoverViewModel.save() entry")
-        guard !cleanedJSON.isEmpty, let value = parsedValue else {
-            NSLog("[JSONVault] save aborted — cleanedJSON empty or parsedValue nil")
+        guard !cleanedJSON.isEmpty, document != nil else {
+            NSLog("[JSONVault] save aborted — no valid JSON")
             return
         }
         guard let storage else {
@@ -170,8 +131,7 @@ final class PopoverViewModel {
         let entryTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let entry = Entry(
             title: entryTitle.isEmpty ? String(localized: "Untitled JSON", comment: "Default entry title") : entryTitle,
-            cleaned: cleanedJSON,
-            rawValue: value
+            cleaned: cleanedJSON
         )
         do {
             try await storage.saveEntry(entry)
@@ -190,11 +150,7 @@ final class PopoverViewModel {
 
     func pasteFromClipboard() {
         guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else { return }
+        // Setting rawInput schedules a debounced, off-main clean.
         rawInput = text
-        
-        
-        debounceTask?.cancel()
-        runClean()
-        isCleaning = false
     }
 }

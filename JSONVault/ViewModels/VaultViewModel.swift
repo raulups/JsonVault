@@ -22,6 +22,14 @@ final class VaultViewModel {
     var rawModeA: Bool = false
     var rawModeB: Bool = false
     private(set) var diffResult: DiffResult?
+    /// Change currently focused by the diff bar's previous/next navigation.
+    private(set) var diffFocus: DiffFocus?
+
+    struct DiffFocus: Equatable {
+        let index: Int
+        let change: DiffChange
+        let id = UUID()
+    }
 
     
     var sidebarVisible: Bool = true {
@@ -36,8 +44,8 @@ final class VaultViewModel {
     var hasPaneB: Bool { selectedEntryB != nil && compareMode }
 
     
-    private(set) var cachedTreeA: JSONNode?
-    private(set) var cachedTreeB: JSONNode?
+    private(set) var documentA: JSONDocument?
+    private(set) var documentB: JSONDocument?
     private(set) var isParsingA: Bool = false
     private(set) var isParsingB: Bool = false
 
@@ -48,6 +56,7 @@ final class VaultViewModel {
     private let sessionKey = "jsonvault.session.v1"
     private var parseTaskA: Task<Void, Never>?
     private var parseTaskB: Task<Void, Never>?
+    private var diffTask: Task<Void, Never>?
     @ObservationIgnored private var savedObserver: NSObjectProtocol?
 
     // MARK: - Init
@@ -105,94 +114,108 @@ final class VaultViewModel {
     func selectEntryA(_ entry: Entry) {
         
         
-        parseTaskA?.cancel()
-        cachedTreeA = nil
-        isParsingA = true
         selectedEntryA = entry
-        scheduleParseA(for: entry)
-        
-        
-        recomputeDiff()
+        scheduleParse(for: entry, pane: .a)
         persistSession()
     }
 
     func selectEntryB(_ entry: Entry) {
-        parseTaskB?.cancel()
-        cachedTreeB = nil
-        isParsingB = true
         selectedEntryB = entry
         compareMode = true
-        scheduleParseB(for: entry)
-        recomputeDiff()
+        scheduleParse(for: entry, pane: .b)
         persistSession()
     }
 
     func toggleCompare() {
         compareMode.toggle()
         if !compareMode {
-            selectedEntryB = nil
-            cachedTreeB = nil
-            isParsingB = false
-            parseTaskB?.cancel()
-            diffResult = nil
+            clearPaneB()
         }
         persistSession()
     }
 
     // MARK: - Pane close (clear without deleting the entry)
 
-    
     func closePaneA() {
-        selectedEntryA = nil
-        cachedTreeA = nil
-        isParsingA = false
         parseTaskA?.cancel()
-        
+        selectedEntryA = nil
+        documentA = nil
+        isParsingA = false
         recomputeDiff()
         persistSession()
     }
 
-    
     func closePaneB() {
-        selectedEntryB = nil
-        cachedTreeB = nil
-        isParsingB = false
-        parseTaskB?.cancel()
+        clearPaneB()
         compareMode = false
-        diffResult = nil
         persistSession()
     }
 
-    // MARK: - Async tree parsing
-
-    
-    private func scheduleParseA(for entry: Entry) {
-        let entryID = entry.id
-        let value = entry.rawValue
-        parseTaskA = Task { [weak self] in
-            let root = await Task.detached(priority: .userInitiated) {
-                JSONTreeBuilder.build(value: value)
-            }.value
-            guard let self, !Task.isCancelled else { return }
-            if self.selectedEntryA?.id == entryID {
-                self.cachedTreeA = root
-                self.isParsingA = false
-            }
-        }
+    private func clearPaneB() {
+        parseTaskB?.cancel()
+        selectedEntryB = nil
+        documentB = nil
+        isParsingB = false
+        recomputeDiff()
     }
 
-    private func scheduleParseB(for entry: Entry) {
+    // MARK: - Diff navigation
+
+    func focusNextDiff() { moveDiffFocus(by: 1) }
+    func focusPreviousDiff() { moveDiffFocus(by: -1) }
+
+    private func moveDiffFocus(by step: Int) {
+        guard let changes = diffResult?.changes, !changes.isEmpty else { return }
+        let next: Int
+        if let current = diffFocus?.index {
+            next = (current + step + changes.count) % changes.count
+        } else {
+            next = step > 0 ? 0 : changes.count - 1
+        }
+        diffFocus = DiffFocus(index: next, change: changes[next])
+    }
+
+    // MARK: - Async parsing
+
+    private func scheduleParse(for entry: Entry, pane: PaneRole) {
         let entryID = entry.id
-        let value = entry.rawValue
-        parseTaskB = Task { [weak self] in
-            let root = await Task.detached(priority: .userInitiated) {
-                JSONTreeBuilder.build(value: value)
+        let text = entry.cleaned
+        switch pane {
+        case .a: parseTaskA?.cancel(); documentA = nil; isParsingA = true
+        case .b: parseTaskB?.cancel(); documentB = nil; isParsingB = true
+        }
+        recomputeDiff()
+
+        let task = Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) { () -> Result<JSONValue, JSONParseError> in
+                do { return .success(try JSONParser.parse(text)) }
+                catch let error as JSONParseError { return .failure(error) }
+                catch { return .failure(JSONParseError(message: "\(error)", offset: 0, line: 1, column: 1)) }
             }.value
             guard let self, !Task.isCancelled else { return }
-            if self.selectedEntryB?.id == entryID {
-                self.cachedTreeB = root
+            let document: JSONDocument?
+            switch result {
+            case .success(let value):
+                document = JSONDocument(value)
+            case .failure(let error):
+                self.logger.error("Entry \(entryID) could not be parsed: \(error.localizedDescription)")
+                document = nil
+            }
+            switch pane {
+            case .a:
+                guard self.selectedEntryA?.id == entryID else { return }
+                self.documentA = document
+                self.isParsingA = false
+            case .b:
+                guard self.selectedEntryB?.id == entryID else { return }
+                self.documentB = document
                 self.isParsingB = false
             }
+            self.recomputeDiff()
+        }
+        switch pane {
+        case .a: parseTaskA = task
+        case .b: parseTaskB = task
         }
     }
 
@@ -203,16 +226,13 @@ final class VaultViewModel {
             try await storage?.deleteEntry(id: entry.id)
             entries.removeAll { $0.id == entry.id }
             if selectedEntryA?.id == entry.id {
-                selectedEntryA = nil
-                cachedTreeA = nil
-                isParsingA = false
                 parseTaskA?.cancel()
+                selectedEntryA = nil
+                documentA = nil
+                isParsingA = false
             }
             if selectedEntryB?.id == entry.id {
-                selectedEntryB = nil
-                cachedTreeB = nil
-                isParsingB = false
-                parseTaskB?.cancel()
+                clearPaneB()
             }
             updateFiltered()
             recomputeDiff()
@@ -261,8 +281,7 @@ final class VaultViewModel {
     func duplicateEntry(_ entry: Entry) async {
         let copy = Entry(
             title: entry.title + String(localized: " (copy)", comment: "Duplicate entry title suffix"),
-            cleaned: entry.cleaned,
-            rawValue: entry.rawValue
+            cleaned: entry.cleaned
         )
         do {
             try await storage?.saveEntry(copy)
@@ -323,12 +342,22 @@ final class VaultViewModel {
         updateFiltered()
     }
 
+    /// Diffs off the main thread once both documents are parsed.
     private func recomputeDiff() {
-        guard compareMode, let a = selectedEntryA, let b = selectedEntryB else {
+        diffTask?.cancel()
+        diffFocus = nil
+        guard compareMode, let a = documentA, let b = documentB else {
             diffResult = nil
             return
         }
-        diffResult = JSONDiffer.diff(a.rawValue, b.rawValue)
+        diffTask = Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                JSONDiffer.diff(a.value, b.value)
+            }.value
+            guard let self, !Task.isCancelled,
+                  self.documentA === a, self.documentB === b else { return }
+            self.diffResult = result
+        }
     }
 
     // MARK: - Session persistence
@@ -343,21 +372,18 @@ final class VaultViewModel {
 
     private func restoreSession() {
         guard let dict = UserDefaults.standard.dictionary(forKey: sessionKey) as? [String: String] else { return }
+        compareMode = dict["compare"] == "1"
         if let idStr = dict["a"], let id = UUID(uuidString: idStr),
            let entry = entries.first(where: { $0.id == id }) {
-            isParsingA = true
             selectedEntryA = entry
-            scheduleParseA(for: entry)
+            scheduleParse(for: entry, pane: .a)
         }
-        if let idStr = dict["b"], let id = UUID(uuidString: idStr),
+        if compareMode, let idStr = dict["b"], let id = UUID(uuidString: idStr),
            let entry = entries.first(where: { $0.id == id }) {
-            isParsingB = true
             selectedEntryB = entry
-            scheduleParseB(for: entry)
+            scheduleParse(for: entry, pane: .b)
         }
-        
-        
-        compareMode = (dict["compare"] == "1") && (selectedEntryB != nil)
+        compareMode = compareMode && selectedEntryB != nil
         recomputeDiff()
     }
 }

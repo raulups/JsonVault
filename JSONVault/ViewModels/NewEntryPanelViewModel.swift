@@ -21,10 +21,9 @@ final class NewEntryPanelViewModel {
 
     private(set) var statusKind: StatusKind = .waiting
     private(set) var statusMessage: String = ""
-    private(set) var cachedTree: JSONNode?
+    private(set) var document: JSONDocument?
     private(set) var sizeBadge: String = ""
     private(set) var cleanedJSON: String = ""
-    private(set) var parsedValue: JSONValue?
 
     var statusColor: Color {
         switch statusKind {
@@ -47,26 +46,25 @@ final class NewEntryPanelViewModel {
         guard !trimmed.isEmpty else {
             statusKind = .waiting
             statusMessage = String(localized: "Waiting", comment: "Panel status — empty input")
-            cachedTree = nil
+            document = nil
             sizeBadge = ""
             cleanedJSON = ""
-            parsedValue = nil
             return
         }
+        let input = jsonInput
         debounceTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(80))
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+            let result = await Task.detached(priority: .userInitiated) { JSONCleaner.clean(input) }.value
             guard !Task.isCancelled, let self else { return }
-            self.runClean()
+            self.apply(result)
         }
     }
 
-    private func runClean() {
-        let result = JSONCleaner.clean(jsonInput)
-        if result.ok, let any = result.value {
-            let value = JSONValue.from(any: any)
-            parsedValue = value
+    private func apply(_ result: CleanResult) {
+        if result.ok, let value = result.value {
             cleanedJSON = result.cleaned
-            cachedTree = JSONTreeBuilder.build(value: value)
+            document = JSONDocument(value)
             sizeBadge = sizeLabel(result.cleaned.utf8.count)
             statusKind = .ok
             if result.transforms.isEmpty {
@@ -83,24 +81,21 @@ final class NewEntryPanelViewModel {
             statusKind = .error
             statusMessage = result.error
                 ?? String(localized: "Invalid JSON", comment: "Panel status — parse failed")
-            cachedTree = nil
+            document = nil
             sizeBadge = ""
             cleanedJSON = ""
-            parsedValue = nil
         }
     }
 
     // MARK: - Actions
 
     func buildEntry() async -> Entry? {
-        guard statusKind == .ok,
-              let value = parsedValue,
-              !cleanedJSON.isEmpty else { return nil }
+        guard statusKind == .ok, document != nil, !cleanedJSON.isEmpty else { return nil }
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let finalTitle = trimmedTitle.isEmpty
             ? String(localized: "Untitled JSON", comment: "Default New Entry title")
             : trimmedTitle
-        return Entry(title: finalTitle, cleaned: cleanedJSON, rawValue: value)
+        return Entry(title: finalTitle, cleaned: cleanedJSON)
     }
 
     func copyToClipboard() {
@@ -115,10 +110,9 @@ final class NewEntryPanelViewModel {
         jsonInput = ""
         statusKind = .waiting
         statusMessage = ""
-        cachedTree = nil
+        document = nil
         sizeBadge = ""
         cleanedJSON = ""
-        parsedValue = nil
     }
 
     // MARK: - Helpers

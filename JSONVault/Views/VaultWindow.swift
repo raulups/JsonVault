@@ -81,9 +81,13 @@ struct VaultWindow: View {
         .edgesIgnoringSafeArea(.top)
         .overlay(alignment: .bottom) {
             if vm.hasPaneB, let diff = vm.diffResult {
-                DiffBar(result: diff, onClear: {
-                    withAnimation(.spring(duration: 0.25)) { vm.closePaneB() }
-                })
+                DiffBar(
+                    result: diff,
+                    focusedIndex: vm.diffFocus?.index,
+                    onPrevious: { vm.focusPreviousDiff() },
+                    onNext: { vm.focusNextDiff() },
+                    onClear: { withAnimation(.spring(duration: 0.25)) { vm.closePaneB() } }
+                )
                 .padding(.bottom, 16)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
@@ -303,13 +307,15 @@ private struct DetailView: View {
         HStack(spacing: 0) {
             PaneView(
                 entry: vm.selectedEntryA,
-                cachedTree: vm.cachedTreeA,
+                document: vm.documentA,
                 isParsing: vm.isParsingA,
                 rawMode: vm.rawModeA,
                 onRawModeToggle: { vm.rawModeA.toggle() },
                 onDelete: { Task { if let e = vm.selectedEntryA { await vm.deleteEntry(e) } } },
                 onClose: { vm.closePaneA() },
-                diffResult: vm.hasPaneB ? vm.diffResult : nil,
+                highlights: vm.hasPaneB ? (vm.diffResult?.lhs ?? .empty) : .empty,
+                diffFocusPath: vm.diffFocus?.change.lhsPath,
+                diffFocusID: vm.diffFocus?.id,
                 paneRole: .a,
                 onDropEntry: { vm.selectEntryA($0) },
                 onDropEntryToCompare: vm.hasPaneB ? nil : { vm.selectEntryB($0) }
@@ -323,13 +329,15 @@ private struct DetailView: View {
                 
                 PaneView(
                     entry: vm.selectedEntryB,
-                    cachedTree: vm.cachedTreeB,
+                    document: vm.documentB,
                     isParsing: vm.isParsingB,
                     rawMode: vm.rawModeB,
                     onRawModeToggle: { vm.rawModeB.toggle() },
                     onDelete: { Task { if let e = vm.selectedEntryB { await vm.deleteEntry(e) } } },
                     onClose: { vm.closePaneB() },
-                    diffResult: vm.diffResult,
+                    highlights: vm.diffResult?.rhs ?? .empty,
+                    diffFocusPath: vm.diffFocus?.change.rhsPath,
+                    diffFocusID: vm.diffFocus?.id,
                     paneRole: .b,
                     onDropEntry: { vm.selectEntryB($0) },
                     onDropEntryToCompare: nil

@@ -7,7 +7,6 @@ import UniformTypeIdentifiers
 struct NewEntryPanel: View {
     @Bindable var vm: VaultViewModel
     @State private var panelVM = NewEntryPanelViewModel()
-    @State private var previewExpanded: Set<String> = []
     @State private var isSaving = false
     @FocusState private var editorFocused: Bool
     @FocusState private var titleFocused: Bool
@@ -39,13 +38,6 @@ struct NewEntryPanel: View {
         .padding(10)
         
         .background(Color(red: 20 / 255.0, green: 17 / 255.0, blue: 14 / 255.0))
-        .onChange(of: panelVM.cachedTree?.path) { _, _ in
-            if let root = panelVM.cachedTree {
-                previewExpanded = JSONTreeBuilder.allContainerPaths(root)
-            } else {
-                previewExpanded = []
-            }
-        }
         .onAppear { editorFocused = true }
         .onDrop(of: [UTType.fileURL], isTargeted: nil) { providers in
             handleFileDrop(providers)
@@ -241,16 +233,8 @@ struct NewEntryPanel: View {
 
     @ViewBuilder
     private var previewContent: some View {
-        if let tree = panelVM.cachedTree {
-            JSONTreeView(
-                root: tree,
-                diffResult: nil,
-                searchQuery: "",
-                paneRole: .a,
-                expandedPaths: $previewExpanded,
-                onCopyValue: { _ in },
-                onCopyPath:  { _ in }
-            )
+        if let document = panelVM.document {
+            JSONTreeView(document: document, compact: true)
         } else {
             emptyPreviewState
         }

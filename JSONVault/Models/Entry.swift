@@ -1,3 +1,5 @@
+// A saved JSON payload. `cleaned` is the single source of truth; it is parsed on demand.
+// Older vault files also stored a `rawValue` key, which is ignored when decoding.
 
 import Foundation
 import CoreTransferable
@@ -5,9 +7,8 @@ import CoreTransferable
 struct Entry: Identifiable, Codable, Equatable {
     let id: UUID
     var title: String
-    var cleaned: String       
-    var rawValue: JSONValue   
-    var size: Int             
+    var cleaned: String
+    var size: Int
     var createdAt: Date
     var updatedAt: Date
     var starred: Bool
@@ -17,7 +18,6 @@ struct Entry: Identifiable, Codable, Equatable {
         id: UUID = UUID(),
         title: String,
         cleaned: String,
-        rawValue: JSONValue,
         createdAt: Date = .now,
         updatedAt: Date = .now,
         starred: Bool = false,
@@ -26,7 +26,6 @@ struct Entry: Identifiable, Codable, Equatable {
         self.id = id
         self.title = title
         self.cleaned = cleaned
-        self.rawValue = rawValue
         self.size = cleaned.utf8.count
         self.createdAt = createdAt
         self.updatedAt = updatedAt

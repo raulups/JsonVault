@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="AutoImportSettings">
+    <option name="autoReloadType" value="NONE" />
+  </component>
+  <component name="ChangeListManager">
+    <list default="true" id="07c0a1e0-a000-40d3-b29e-8a0380328350" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/JSONVault.xcodeproj/project.pbxproj" beforeDir="false" afterPath="$PROJECT_DIR$/JSONVault.xcodeproj/project.pbxproj" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/JSONVault/Models/CleanResult.swift" beforeDir="false" afterPath="$PROJECT_DIR$/JSONVault/Models/CleanResult.swift" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/JSONVault/Models/DiffResult.swift" beforeDir="false" afterPath="$PROJECT_DIR$/JSONVault/Models/DiffResult.swift" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/JSONVault/Models/Entry.swift" beforeDir="false" afterPath="$PROJECT_DIR$/JSONVault/Models/Entry.swift" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/JSONVault/Models/JSONNode.swift" beforeDir="false" afterPath="$PROJECT_DIR$/JSONVault/Models/JSONTreeItem.swift" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/JSONVault/Models/JSONValue.swift" beforeDir="false" afterPath="$PROJECT_DIR$/JSONVault/Models/JSONValue.swift" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/JSONVault/Services/JSONCleaner.swift" beforeDir="false" afterPath="$PROJECT_DIR$/JSONVault/Services/JSONCleaner.swift" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/JSONVault/Services/JSONDiffer.swift" beforeDir="false" afterPath="$PROJECT_DIR$/JSONVault/Services/JSONDiffer.swift" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/JSONVault/ViewModels/PopoverViewModel.swift" beforeDir="false" afterPath="$PROJECT_DIR$/JSONVault/ViewModels/PopoverViewModel.swift" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/JSONVault/ViewModels/VaultViewModel.swift" beforeDir="false" afterPath="$PROJECT_DIR$/JSONVault/ViewModels/VaultViewModel.swift" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/JSONVault/Views/Color+Palette.swift" beforeDir="false" afterPath="$PROJECT_DIR$/JSONVault/Views/Color+Palette.swift" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/JSONVault/Views/DiffBar.swift" beforeDir="false" afterPath="$PROJECT_DIR$/JSONVault/Views/DiffBar.swift" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/JSONVault/Views/JSONTreeView.swift" beforeDir="false" afterPath="$PROJECT_DIR$/JSONVault/Views/JSONTreeView.swift" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/JSONVault/Views/PaneView.swift" beforeDir="false" afterPath="$PROJECT_DIR$/JSONVault/Views/PaneView.swift" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/JSONVault/Views/PopoverView.swift" beforeDir="false" afterPath="$PROJECT_DIR$/JSONVault/Views/PopoverView.swift" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/JSONVault/Views/VaultWindow.swift" beforeDir="false" afterPath="$PROJECT_DIR$/JSONVault/Views/VaultWindow.swift" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/scripts/build-release.sh" beforeDir="false" afterPath="$PROJECT_DIR$/scripts/build-release.sh" afterDir="false" />
+    </list>
+    <option name="SHOW_DIALOG" value="false" />
+    <option name="HIGHLIGHT_CONFLICTS" value="true" />
+    <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
+    <option name="LAST_RESOLUTION" value="IGNORE" />
+  </component>
+  <component name="ClangdSettings">
+    <option name="formatViaClangd" value="false" />
+  </component>
+  <component name="CopilotChats">
+    <option name="panelChat">
+      <chat>
+        <option name="activeSessionId" value="d06f5697-154a-4da2-9054-5b29690959a0" />
+        <option name="sessions">
+          <session>
+            <option name="chatType" value="PANEL" />
+            <option name="id" value="d06f5697-154a-4da2-9054-5b29690959a0" />
+            <option name="modeId" value="Ask" />
+            <option name="modelType" value="builtin_family" />
+            <option name="modelValue" value="auto" />
+            <option name="targetType" value="LOCAL" />
+          </session>
+        </option>
+        <option name="type" value="PANEL" />
+      </chat>
+    </option>
+  </component>
+  <component name="CopilotPersistence">
+    <persistenceIdMap>
+      <entry key="_/Users/raularribas/Documents/GitHub/JsonVault" value="3MrslI4Kv5Q3UOpE2MA0UvN31eg" />
+    </persistenceIdMap>
+  </component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="GitHubPullRequestSearchHistory"><![CDATA[{
+  "lastFilter": {
+    "state": "OPEN",
+    "assignee": "raularribastalento"
+  }
+}]]></component>
+  <component name="GithubPullRequestsUISettings"><![CDATA[{
+  "selectedUrlAndAccountId": {
+    "url": "https://github.com/raulups/JsonVault.git",
+    "accountId": "429a3af0-e479-4992-94d7-26b2480b1f86"
+  }
+}]]></component>
+  <component name="ProjectApplicationVersion">
+    <option name="ide" value="Studio" />
+    <option name="majorVersion" value="2025" />
+    <option name="microVersion" value="4" />
+    <option name="minorVersion" value="3" />
+    <option name="patchVersion" value="7" />
+    <option name="productBranch" value="Classic" />
+  </component>
+  <component name="ProjectColorInfo"><![CDATA[{
+  "associatedIndex": 1,
+  "fromUser": false
+}]]></component>
+  <component name="ProjectId" id="3MrslI4Kv5Q3UOpE2MA0UvN31eg" />
+  <component name="ProjectViewState">
+    <option name="hideEmptyMiddlePackages" value="true" />
+    <option name="showLibraryContents" value="true" />
+  </component>
+  <component name="PropertiesComponent"><![CDATA[{
+  "keyToString": {
+    "ModuleVcsDetector.initialDetectionPerformed": "true",
+    "RunOnceActivity.ShowReadmeOnStart": "true",
+    "RunOnceActivity.cidr.known.project.marker": "true",
+    "RunOnceActivity.git.unshallow": "true",
+    "RunOnceActivity.readMode.enableVisualFormatting": "true",
+    "cf.first.check.clang-format": "false",
+    "cidr.known.project.marker": "true",
+    "com.intellij.ml.llm.matterhorn.ej.ui.settings.DefaultModelSelectionForGA.v1": "true",
+    "git-widget-placeholder": "main",
+    "junie.onboarding.icon.badge.shown": "true",
+    "kotlin-language-version-configured": "true",
+    "last_opened_file_path": "/Users/raularribas/Documents/GitHub/JsonVault",
+    "to.speed.mode.migration.done": "true"
+  }
+}]]></component>
+  <component name="TaskManager">
+    <task active="true" id="Default" summary="Default task">
+      <changelist id="07c0a1e0-a000-40d3-b29e-8a0380328350" name="Changes" comment="" />
+      <created>1796120170427</created>
+      <option name="number" value="Default" />
+      <option name="presentableId" value="Default" />
+      <updated>1796120170427</updated>
+    </task>
+    <servers />
+  </component>
+  <component name="github-copilot-workspace">
+    <instructionFileLocations>
+      <option value=".github/instructions" />
+    </instructionFileLocations>
+    <promptFileLocations>
+      <option value=".github/prompts" />
+    </promptFileLocations>
+  </component>
+</project>

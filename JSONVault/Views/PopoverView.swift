@@ -138,8 +138,10 @@ struct PopoverView: View {
         case "stripped_docker":         return "docker"
         case "stripped_log_level":      return "level stripped"
         case "extracted_json":          return "extracted"
-        case "repaired_quotes":         return "quotes fixed"
+        case "fixed_smart_quotes":      return "quotes fixed"
         case "removed_trailing_commas": return "commas fixed"
+        case "unescaped_json":          return "unescaped"
+        case "unwrapped_string":        return "unwrapped"
         default:                        return t
         }
     }
@@ -240,23 +242,13 @@ struct PopoverView: View {
 
     @ViewBuilder
     private var previewContent: some View {
-        if vm.isCleaning && vm.treeRoot == nil && vm.lastValidTreeRoot == nil {
+        if vm.isCleaning && vm.document == nil && vm.lastValidDocument == nil {
             VaultLoadingView()
                 .frame(height: 80)
-        } else if let root = vm.treeRoot ?? vm.lastValidTreeRoot {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(JSONTreeBuilder.visibleNodes(roots: [root], expanded: vm.expandedPaths)) { node in
-                        PopoverTreeRow(
-                            node: node,
-                            isExpanded: vm.expandedPaths.contains(node.path),
-                            onToggle: { vm.toggleNode(path: node.path) }
-                        )
-                    }
-                }
+        } else if let document = vm.document ?? vm.lastValidDocument {
+            JSONTreeView(document: document, compact: true)
                 .padding(.vertical, 4)
                 .opacity(isStaleTree ? 0.5 : 1.0)
-            }
         } else {
             emptyPreviewState
         }
@@ -276,7 +268,7 @@ struct PopoverView: View {
     }
 
     private var isStaleTree: Bool {
-        if case .invalid = vm.status, vm.lastValidTreeRoot != nil, vm.treeRoot == nil {
+        if case .invalid = vm.status, vm.lastValidDocument != nil, vm.document == nil {
             return true
         }
         return false
@@ -395,87 +387,5 @@ private struct SaveButton: View {
         .onHover { hovered = $0 }
         .animation(.easeInOut(duration: 0.15), value: confirmed)
         .animation(.easeInOut(duration: 0.12), value: hovered)
-    }
-}
-
-// MARK: - Popover tree row
-
-private struct PopoverTreeRow: View {
-    let node: JSONNode
-    let isExpanded: Bool
-    let onToggle: () -> Void
-    @State private var hovered = false
-
-    var body: some View {
-        HStack(spacing: 0) {
-            Color.clear.frame(width: CGFloat(node.depth) * 14 + 8)
-            disclosureView
-            Color.clear.frame(width: 3)
-            if let key = node.key {
-                Text(key).foregroundStyle(Color.vaultGreen)
-                Text(": ").foregroundStyle(Color.vaultBracket)
-            }
-            valueText.lineLimit(1)
-            Spacer(minLength: 0)
-        }
-        .font(.system(size: 11, design: .monospaced))
-        .frame(height: 20)
-        .padding(.horizontal, 6)
-        .background(
-            hovered
-            ? Color.vaultBgElev
-            : Color.clear
-        )
-        .contentShape(Rectangle())
-        .onHover { hovered = $0 }
-        .onTapGesture { if !node.isLeaf { onToggle() } }
-    }
-
-    @ViewBuilder
-    private var disclosureView: some View {
-        if !node.isLeaf {
-            Image(systemName: "chevron.right")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(Color.vaultTextDim)
-                .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                .animation(.spring(duration: 0.18), value: isExpanded)
-                .frame(width: 12)
-        } else {
-            Color.clear.frame(width: 12)
-        }
-    }
-
-    @ViewBuilder
-    private var valueText: some View {
-        switch node.value {
-        case .string(let s):
-            Text("\"\(s)\"").foregroundStyle(Color.vaultRed)
-        case .integer(let n):
-            Text("\(n)").foregroundStyle(Color.vaultPurple)
-        case .double(let n):
-            let s = n.truncatingRemainder(dividingBy: 1) == 0
-                ? String(format: "%.1f", n) : "\(n)"
-            Text(s).foregroundStyle(Color.vaultPurple)
-        case .bool(let b):
-            Text(b ? "true" : "false").foregroundStyle(Color.vaultCyan)
-        case .null:
-            Text("null").foregroundStyle(Color.vaultTextFaint)
-        case .object(let d):
-            if isExpanded {
-                Text("{").foregroundStyle(Color.vaultBracket)
-            } else {
-                Text("{ ").foregroundStyle(Color.vaultBracket)
-                + Text("\(d.count)").foregroundStyle(Color.vaultPurple)
-                + Text(d.count == 1 ? " key }" : " keys }").foregroundStyle(Color.vaultBracket)
-            }
-        case .array(let a):
-            if isExpanded {
-                Text("[").foregroundStyle(Color.vaultBracket)
-            } else {
-                Text("[ ").foregroundStyle(Color.vaultBracket)
-                + Text("\(a.count)").foregroundStyle(Color.vaultPurple)
-                + Text(a.count == 1 ? " item ]" : " items ]").foregroundStyle(Color.vaultBracket)
-            }
-        }
     }
 }

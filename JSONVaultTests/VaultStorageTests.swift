@@ -151,9 +151,25 @@ final class VaultStorageTests: XCTestCase {
         XCTAssertEqual(entries.count, 1)
     }
 
+    // MARK: - Legacy format
+
+    /// Vaults written by earlier versions also stored a `rawValue` key; they must still load.
+    func testImportsLegacyEntriesWithRawValue() async throws {
+        let legacy = """
+        [{"id":"6F1B2C3D-0000-4000-8000-000000000001","title":"Old","cleaned":"{\\n  \\"a\\" : 1\\n}",
+          "rawValue":{"a":1},"size":14,"createdAt":"2026-05-26T10:00:00Z",
+          "updatedAt":"2026-05-26T10:00:00Z","starred":false,"tags":[]}]
+        """
+        let count = try await storage.importVault(from: Data(legacy.utf8))
+        XCTAssertEqual(count, 1)
+        let entries = try await storage.loadEntries()
+        XCTAssertEqual(entries.first?.title, "Old")
+        XCTAssertEqual(try JSONParser.parse(entries.first?.cleaned ?? ""), .object([JSONMember(key: "a", value: .number("1"))]))
+    }
+
     // MARK: - Helpers
 
     private func makeEntry(title: String) -> Entry {
-        Entry(title: title, cleaned: "{}", rawValue: .object([:]))
+        Entry(title: title, cleaned: "{}")
     }
 }

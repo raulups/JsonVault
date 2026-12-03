@@ -1,4 +1,4 @@
-
+// One vault pane: header (title, actions), in-document search, tree or raw content, drop target.
 
 import SwiftUI
 import AppKit
@@ -6,30 +6,35 @@ import UniformTypeIdentifiers
 
 struct PaneView: View {
     let entry: Entry?
-    let cachedTree: JSONNode?
+    let document: JSONDocument?
     let isParsing: Bool
     let rawMode: Bool
     let onRawModeToggle: () -> Void
     let onDelete: () -> Void
     let onClose: () -> Void
-    let diffResult: DiffResult?
+    let highlights: DiffHighlights
+    /// Path to reveal when the diff bar navigates; `diffFocusID` changes on every step.
+    let diffFocusPath: String?
+    let diffFocusID: UUID?
     let paneRole: PaneRole
     let onDropEntry: (Entry) -> Void
     let onDropEntryToCompare: ((Entry) -> Void)?
 
     @State private var searchQuery = ""
     @State private var showSearch = false
+    @FocusState private var searchFocused: Bool
+    @State private var treeMatches: [String] = []
+    @State private var treeMatchSet: Set<String> = []
+    @State private var rawMatches: [NSRange] = []
+    @State private var currentMatch: Int?
+    @State private var searchTask: Task<Void, Never>?
+
+    @State private var treeCommand: TreeCommand?
     @State private var isDropTargeted = false
     @State private var paneWidth: CGFloat = 0
-
-    
-    @State private var expandedPaths: Set<String> = []
-    @State private var isLoadingRaw = false
-    
-    
+    @State private var copied = false
     @State private var rawSizeOverrideAccepted = false
 
-    
     private static let rawSizeLimit = 5_000_000
 
     var body: some View {
@@ -52,6 +57,7 @@ struct PaneView: View {
                     .onChange(of: geo.size.width) { _, w in paneWidth = w }
             }
         )
+        .background(keyboardShortcuts)
         .background(VisualEffect(material: .underWindowBackground, blendingMode: .behindWindow))
         .overlay {
             if isDropTargeted {
@@ -75,31 +81,51 @@ struct PaneView: View {
             return true
         } isTargeted: { isDropTargeted = $0 }
         .onDrop(of: [UTType.fileURL], isTargeted: nil, perform: handleFileDrop)
-        
-        
         .onChange(of: entry?.id) { _, _ in
             rawSizeOverrideAccepted = false
-            resetExpansionForCurrentTree()
+            treeCommand = nil
+            scheduleSearch()
         }
-        .onChange(of: cachedTree?.path) { _, _ in
-            resetExpansionForCurrentTree()
+        .onChange(of: document.map(ObjectIdentifier.init)) { _, _ in scheduleSearch() }
+        .onChange(of: rawMode) { _, _ in scheduleSearch() }
+        .onChange(of: searchQuery) { _, _ in scheduleSearch() }
+        .onChange(of: diffFocusID) { _, _ in
+            guard !rawMode, let diffFocusPath else { return }
+            treeCommand = TreeCommand(action: .reveal(diffFocusPath))
         }
-        
-        
         .onReceive(NotificationCenter.default.publisher(for: .vaultTreeExpandAll)) { _ in
-            expandAllInCurrentTree()
+            treeCommand = TreeCommand(action: .expandAll)
         }
         .onReceive(NotificationCenter.default.publisher(for: .vaultTreeCollapseAll)) { _ in
-            expandedPaths.removeAll()
+            treeCommand = TreeCommand(action: .collapseAll)
         }
     }
 
-    // MARK: - Header (52px, adaptive responsivo)
-        
-        
+    // MARK: - Keyboard
+
+    /// Invisible buttons carrying shortcuts. ⌘F belongs to the primary pane only to avoid clashes.
+    @ViewBuilder
+    private var keyboardShortcuts: some View {
+        if entry != nil {
+            ZStack {
+                if paneRole == .a {
+                    Button("", action: openSearch).keyboardShortcut("f", modifiers: .command)
+                }
+                if showSearch {
+                    Button("") { moveMatch(by: 1) }.keyboardShortcut("g", modifiers: .command)
+                    Button("") { moveMatch(by: -1) }.keyboardShortcut("g", modifiers: [.command, .shift])
+                }
+            }
+            .opacity(0)
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
+        }
+    }
+
+    // MARK: - Header
+
     private func paneHeader(entry: Entry) -> some View {
         HStack(spacing: 8) {
-            
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.title)
                     .font(.system(size: 13, weight: .semibold))
@@ -116,27 +142,18 @@ struct PaneView: View {
             .padding(.leading, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            
-            if paneWidth > 420 {
-                
-                HStack(spacing: 6) {
+            HStack(spacing: 6) {
+                if paneWidth > 460 {
                     actionButtons(entry: entry)
-                }
-                .padding(.trailing, 10)
-                .transition(.opacity) 
-            } else {
-                
-                HStack(spacing: 6) {
+                } else {
                     searchToggleButton
+                    copyButton(entry: entry)
                     overflowMenuButton(entry: entry)
                 }
-                .padding(.trailing, 10)
-                .transition(.opacity)
             }
-            
+            .padding(.trailing, 10)
         }
         .frame(height: 52)
-        .background(Color.clear)
         .overlay(alignment: .bottom) {
             Rectangle().fill(Color.vaultBorder).frame(height: 1)
         }
@@ -145,42 +162,49 @@ struct PaneView: View {
     @ViewBuilder
     private func actionButtons(entry: Entry) -> some View {
         searchToggleButton
-        expandAllButton
-        collapseAllButton
+        copyButton(entry: entry)
+        if !rawMode {
+            expandAllButton
+            collapseAllButton
+        }
         ToggleRawButton(rawMode: rawMode, action: { toggleRawMode(for: entry) })
         DeletePaneButton { confirmDelete(entry: entry) }
         ClosePaneButton(action: onClose)
     }
-
-    // MARK: - Header shared subviews
 
     private var searchToggleButton: some View {
         PaneHeaderIconButton(
             systemName: showSearch ? "xmark.circle.fill" : "magnifyingglass",
             isActive: showSearch
         ) {
-            withAnimation(.easeInOut(duration: 0.15)) { showSearch.toggle() }
-            if !showSearch { searchQuery = "" }
+            showSearch ? closeSearch() : openSearch()
         }
-        .keyboardShortcut("f", modifiers: .command)
-        .help(String(localized: "Search JSON (⌘F)", comment: "Pane search tooltip"))
+        .help(paneRole == .a
+              ? String(localized: "Search JSON (⌘F)", comment: "Pane search tooltip")
+              : String(localized: "Search JSON", comment: "Pane search tooltip (secondary pane)"))
+    }
+
+    private func copyButton(entry: Entry) -> some View {
+        PaneHeaderIconButton(
+            systemName: copied ? "checkmark" : "doc.on.doc",
+            isActive: copied
+        ) {
+            copyToPasteboard(entry.cleaned)
+        }
+        .help(String(localized: "Copy entire JSON", comment: "Pane copy-all tooltip"))
     }
 
     private var collapseAllButton: some View {
-        PaneHeaderIconButton(
-            systemName: "rectangle.compress.vertical",
-            isActive: false,
-            action: collapseAllInCurrentTree
-        )
+        PaneHeaderIconButton(systemName: "rectangle.compress.vertical", isActive: false) {
+            treeCommand = TreeCommand(action: .collapseAll)
+        }
         .help(String(localized: "Collapse all", comment: "Pane collapse tooltip"))
     }
 
     private var expandAllButton: some View {
-        PaneHeaderIconButton(
-            systemName: "rectangle.expand.vertical",
-            isActive: false,
-            action: expandAllInCurrentTree
-        )
+        PaneHeaderIconButton(systemName: "rectangle.expand.vertical", isActive: false) {
+            treeCommand = TreeCommand(action: .expandAll)
+        }
         .help(String(localized: "Expand all", comment: "Pane expand tooltip"))
     }
 
@@ -188,45 +212,51 @@ struct PaneView: View {
     private func overflowMenuButton(entry: Entry) -> some View {
         Menu {
             Button {
-                withAnimation(.easeInOut(duration: 0.15)) { showSearch.toggle() }
-                if !showSearch { searchQuery = "" }
+                copyToPasteboard(entry.cleaned)
             } label: {
-                Label(String(localized: "Search JSON (⌘F)", comment: "Overflow menu"),
-                      systemImage: "magnifyingglass")
+                Label(String(localized: "Copy JSON", comment: "Overflow menu"), systemImage: "doc.on.doc")
             }
-            Button {
-                expandAllInCurrentTree()
-            } label: {
-                Label(String(localized: "Expand all", comment: "Overflow menu"),
-                      systemImage: "arrow.up.left.and.arrow.down.right")
-            }
-            Button {
-                collapseAllInCurrentTree()
-            } label: {
-                Label(String(localized: "Collapse all", comment: "Overflow menu"),
-                      systemImage: "arrow.down.right.and.arrow.up.left")
+            if let document {
+                Button {
+                    copyToPasteboard(JSONFormatter.format(document.value, pretty: false))
+                } label: {
+                    Label(String(localized: "Copy minified JSON", comment: "Overflow menu"),
+                          systemImage: "arrow.right.and.line.vertical.and.arrow.left")
+                }
             }
             Divider()
+            if !rawMode {
+                Button {
+                    treeCommand = TreeCommand(action: .expandAll)
+                } label: {
+                    Label(String(localized: "Expand all", comment: "Overflow menu"),
+                          systemImage: "arrow.up.left.and.arrow.down.right")
+                }
+                Button {
+                    treeCommand = TreeCommand(action: .collapseAll)
+                } label: {
+                    Label(String(localized: "Collapse all", comment: "Overflow menu"),
+                          systemImage: "arrow.down.right.and.arrow.up.left")
+                }
+            }
             Button {
                 toggleRawMode(for: entry)
             } label: {
                 Label(rawMode
                       ? String(localized: "Tree view", comment: "Overflow menu")
-                      : String(localized: "Raw text",  comment: "Overflow menu"),
+                      : String(localized: "Raw text", comment: "Overflow menu"),
                       systemImage: rawMode ? "list.bullet.indent" : "doc.plaintext")
             }
             Divider()
             Button(role: .destructive) {
                 confirmDelete(entry: entry)
             } label: {
-                Label(String(localized: "Delete entry", comment: "Overflow menu"),
-                      systemImage: "trash")
+                Label(String(localized: "Delete entry", comment: "Overflow menu"), systemImage: "trash")
             }
             Button {
                 onClose()
             } label: {
-                Label(String(localized: "Close pane", comment: "Overflow menu"),
-                      systemImage: "xmark")
+                Label(String(localized: "Close pane", comment: "Overflow menu"), systemImage: "xmark")
             }
         } label: {
             Image(systemName: "ellipsis")
@@ -245,16 +275,9 @@ struct PaneView: View {
         .help(String(localized: "More actions", comment: "Overflow menu tooltip"))
     }
 
-    private func metaBadge(text: String) -> some View {
-        Text(text)
-            .font(.system(size: 10, weight: .medium, design: .monospaced))
-            .foregroundStyle(Color.vaultTextFaint)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 4))
-    }
-
     // MARK: - Search bar
+
+    private var matchCount: Int { rawMode ? rawMatches.count : treeMatches.count }
 
     private var searchBar: some View {
         HStack(spacing: 7) {
@@ -262,93 +285,164 @@ struct PaneView: View {
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(Color.vaultTextDim)
             TextField("", text: $searchQuery, prompt:
-                Text(String(localized: "Search JSON…", comment: "JSON search placeholder"))
+                Text(String(localized: "Search keys and values…", comment: "JSON search placeholder"))
                     .foregroundStyle(Color.vaultTextDim)
             )
             .textFieldStyle(.plain)
             .font(.system(size: 12))
             .foregroundStyle(Color.vaultText)
+            .focused($searchFocused)
+            .onSubmit { moveMatch(by: 1) }
+            .onKeyPress(.return, phases: .down) { press in
+                guard press.modifiers.contains(.shift) else { return .ignored }
+                moveMatch(by: -1)
+                return .handled
+            }
+            .onExitCommand(perform: closeSearch)
+
+            if !searchQuery.trimmingCharacters(in: .whitespaces).isEmpty {
+                Text(matchLabel)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(matchCount == 0 ? Color.vaultRed : Color.vaultTextDim)
+                    .fixedSize()
+                SearchNavButton(systemName: "chevron.up", disabled: matchCount == 0) { moveMatch(by: -1) }
+                    .help(String(localized: "Previous match (⇧↩)", comment: "Search nav tooltip"))
+                SearchNavButton(systemName: "chevron.down", disabled: matchCount == 0) { moveMatch(by: 1) }
+                    .help(String(localized: "Next match (↩)", comment: "Search nav tooltip"))
+            }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(.vertical, 8)
         .background(Color.black.opacity(0.22))
         .overlay(
             RoundedRectangle(cornerRadius: 10)
-                .strokeBorder(Color.vaultBorder, lineWidth: 1)
+                .strokeBorder(searchFocused ? Color.vaultPrimary.opacity(0.6) : Color.vaultBorder, lineWidth: 1)
         )
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
     }
 
+    private var matchLabel: String {
+        guard matchCount > 0 else {
+            return String(localized: "No matches", comment: "Search: zero results")
+        }
+        let position = (currentMatch ?? 0) + 1
+        let total = matchCount >= JSONSearch.maxResults ? "\(matchCount)+" : "\(matchCount)"
+        return "\(position)/\(total)"
+    }
+
+    private func openSearch() {
+        withAnimation(.easeInOut(duration: 0.15)) { showSearch = true }
+        searchFocused = true
+        scheduleSearch()
+    }
+
+    private func closeSearch() {
+        withAnimation(.easeInOut(duration: 0.15)) { showSearch = false }
+        searchQuery = ""
+        searchFocused = false
+    }
+
+    private func moveMatch(by step: Int) {
+        let count = matchCount
+        guard count > 0 else { return }
+        let next = currentMatch.map { ($0 + step + count) % count } ?? (step > 0 ? 0 : count - 1)
+        currentMatch = next
+        revealCurrentTreeMatch()
+    }
+
+    private func revealCurrentTreeMatch() {
+        guard !rawMode, let index = currentMatch, treeMatches.indices.contains(index) else { return }
+        treeCommand = TreeCommand(action: .reveal(treeMatches[index]))
+    }
+
+    /// Debounced search off the main thread; tree mode searches the parsed value, raw mode the text.
+    private func scheduleSearch() {
+        searchTask?.cancel()
+        let query = searchQuery
+        guard showSearch, !query.trimmingCharacters(in: .whitespaces).isEmpty, let entry else {
+            treeMatches = []
+            treeMatchSet = []
+            rawMatches = []
+            currentMatch = nil
+            return
+        }
+        let isRaw = rawMode
+        let text = entry.cleaned
+        let document = document
+        searchTask = Task {
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            if isRaw {
+                let ranges = await Task.detached(priority: .userInitiated) {
+                    JSONSearch.ranges(in: text, query: query)
+                }.value
+                guard !Task.isCancelled else { return }
+                rawMatches = ranges
+                treeMatches = []
+                treeMatchSet = []
+            } else {
+                let paths: [String]
+                if let document {
+                    paths = await Task.detached(priority: .userInitiated) {
+                        JSONSearch.paths(in: document.value, query: query)
+                    }.value
+                } else {
+                    paths = []
+                }
+                guard !Task.isCancelled else { return }
+                treeMatches = paths
+                treeMatchSet = Set(paths)
+                rawMatches = []
+            }
+            currentMatch = matchCount > 0 ? 0 : nil
+            revealCurrentTreeMatch()
+        }
+    }
+
     // MARK: - Content
-    
-    
+
     @ViewBuilder
     private func contentArea(entry: Entry) -> some View {
         Group {
-            if isParsing {
+            if isParsing && !rawMode {
                 VaultLoadingView(message: String(localized: "Parsing…", comment: "Tree loading"))
             } else if rawMode {
-                rawContent(entry: entry)
-            } else {
-                JSONTreeView(
-                    root: cachedTree,
-                    diffResult: diffResult,
-                    searchQuery: searchQuery,
-                    paneRole: paneRole,
-                    expandedPaths: $expandedPaths,
-                    onCopyValue: { node in
-                        let text = node.copyableValueString()
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(text, forType: .string)
-                    },
-                    onCopyPath: { path in
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(path, forType: .string)
-                    }
+                JSONRawTextView(
+                    textID: entry.id,
+                    text: entry.cleaned,
+                    matches: rawMatches,
+                    currentMatch: currentMatch
                 )
+            } else if let document {
+                JSONTreeView(
+                    document: document,
+                    highlights: highlights,
+                    searchMatches: treeMatchSet,
+                    command: treeCommand
+                )
+            } else {
+                unparseableState
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.clear)
         .animation(.easeInOut(duration: 0.2), value: isParsing)
-        .animation(.easeInOut(duration: 0.2), value: rawMode)
     }
 
-    @ViewBuilder
-    private func rawContent(entry: Entry) -> some View {
-        if isLoadingRaw {
-            VaultLoadingView(message: String(localized: "Loading…", comment: "Raw view loading"))
-                .animation(.easeInOut(duration: 0.2), value: isLoadingRaw)
-        } else {
-            VStack(spacing: 0) {
-                if entry.size > Self.rawSizeLimit {
-                    HStack(spacing: 6) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .foregroundStyle(Color.vaultRed)
-                        Text(String(localized: "Large file — editing disabled", comment: "Raw view large file badge"))
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Color.vaultTextDim)
-                        Spacer()
-                    }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 6)
-                    .background(VisualEffect(material: .headerView, blendingMode: .withinWindow))
-                    Rectangle().fill(Color.vaultBorder).frame(height: 1)
-                }
-                ScrollView {
-                    Text(entry.cleaned)
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(Color.vaultText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-                        .padding(16)
-                }
-                .scrollContentBackground(.hidden)
-                .background(Color.clear)
-            }
+    private var unparseableState: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle")
+                .font(.system(size: 22, weight: .light))
+                .foregroundStyle(Color.vaultRed)
+            Text(String(localized: "This entry is not valid JSON. Open it in Raw mode to inspect it.",
+                        comment: "Pane: stored entry failed to parse"))
+                .font(.system(size: 12))
+                .foregroundStyle(Color.vaultTextDim)
+                .multilineTextAlignment(.center)
         }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     // MARK: - Empty drop zone
@@ -368,7 +462,6 @@ struct PaneView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.clear)
         .overlay(
             RoundedRectangle(cornerRadius: 8)
                 .strokeBorder(Color.vaultBorder, style: StrokeStyle(lineWidth: 1.5, dash: [6]))
@@ -376,26 +469,17 @@ struct PaneView: View {
         )
     }
 
-    // MARK: - Expansion helpers
+    // MARK: - Actions
 
-    private func resetExpansionForCurrentTree() {
-        guard let root = cachedTree else {
-            expandedPaths = []
-            return
+    private func copyToPasteboard(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        withAnimation(.snappy(duration: 0.15)) { copied = true }
+        Task {
+            try? await Task.sleep(for: .seconds(1.2))
+            withAnimation(.easeInOut(duration: 0.2)) { copied = false }
         }
-        expandedPaths = JSONTreeBuilder.allContainerPaths(root)
     }
-
-    private func expandAllInCurrentTree() {
-        guard let root = cachedTree else { return }
-        expandedPaths = JSONTreeBuilder.allContainerPaths(root)
-    }
-
-    private func collapseAllInCurrentTree() {
-        expandedPaths.removeAll()
-    }
-
-    // MARK: - Raw-mode loader + size guard
 
     private func toggleRawMode(for entry: Entry) {
         let goingRaw = !rawMode
@@ -408,23 +492,12 @@ struct PaneView: View {
                 sizeLabel(entry.size)
             )
             alert.addButton(withTitle: String(localized: "View anyway", comment: "Raw view alert proceed"))
-            alert.addButton(withTitle: String(localized: "Cancel",       comment: "Cancel button"))
+            alert.addButton(withTitle: String(localized: "Cancel", comment: "Cancel button"))
             guard alert.runModal() == .alertFirstButtonReturn else { return }
             rawSizeOverrideAccepted = true
         }
         onRawModeToggle()
-        if goingRaw { triggerRawShimmer() }
     }
-
-    private func triggerRawShimmer() {
-        isLoadingRaw = true
-        Task {
-            try? await Task.sleep(for: .milliseconds(220))
-            await MainActor.run { isLoadingRaw = false }
-        }
-    }
-
-    // MARK: - Delete confirmation
 
     private func confirmDelete(entry: Entry) {
         let alert = NSAlert()
@@ -455,6 +528,7 @@ struct PaneView: View {
         return f.localizedString(for: date, relativeTo: .now)
     }
 
+    /// Dropped .json files go through the cleaner so they are validated and formatted like pasted JSON.
     private func handleFileDrop(_ providers: [NSItemProvider]) -> Bool {
         let callback = onDropEntry
         for provider in providers {
@@ -468,16 +542,40 @@ struct PaneView: View {
                 guard let url,
                       url.pathExtension.lowercased() == "json",
                       let data = try? Data(contentsOf: url),
-                      let jsonString = String(data: data, encoding: .utf8) else { return }
+                      let text = String(data: data, encoding: .utf8) else { return }
 
-                let anyVal = try? JSONSerialization.jsonObject(with: data)
-                let rawValue = anyVal.map { JSONValue.from(any: $0) } ?? .null
+                let result = JSONCleaner.clean(text)
+                guard result.ok else {
+                    NSLog("[JSONVault] Dropped file is not valid JSON: %@", result.error ?? "unknown")
+                    return
+                }
                 let title = url.deletingPathExtension().lastPathComponent
-                let entry = Entry(title: title, cleaned: jsonString, rawValue: rawValue)
+                let entry = Entry(title: title, cleaned: result.cleaned)
                 DispatchQueue.main.async { callback(entry) }
             }
         }
         return !providers.isEmpty
+    }
+}
+
+private struct SearchNavButton: View {
+    let systemName: String
+    let disabled: Bool
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(hovered ? Color.vaultText : Color.vaultTextDim)
+                .frame(width: 20, height: 20)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .opacity(disabled ? 0.4 : 1)
+        .onHover { hovered = $0 }
     }
 }
 

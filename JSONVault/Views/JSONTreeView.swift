@@ -1,395 +1,549 @@
-
+// Native JSON tree (NSOutlineView): reused rows, lazy children, multi-selection with ⌘C,
+// context menu (copy value / key+value / path), diff + search highlighting and reveal.
 
 import SwiftUI
 import AppKit
 
 enum PaneRole: Sendable { case a, b }
 
-struct JSONTreeView: View {
-    let root: JSONNode?
-    let diffResult: DiffResult?
-    let searchQuery: String
-    let paneRole: PaneRole
-    @Binding var expandedPaths: Set<String>
-    
-    
-    let onCopyValue: (JSONNode) -> Void
-    
-    let onCopyPath:  (String) -> Void
+/// One-shot instruction for the tree. A fresh `id` makes the same action run again.
+struct TreeCommand: Equatable {
+    enum Action: Equatable {
+        case expandAll
+        case collapseAll
+        case reveal(String)
+    }
+    let action: Action
+    let id = UUID()
+}
 
-    @State private var diffIndex: [String: DiffChange.Kind] = [:]
+struct JSONTreeView: NSViewRepresentable {
+    let document: JSONDocument?
+    var highlights: DiffHighlights = .empty
+    var searchMatches: Set<String> = []
+    var command: TreeCommand?
+    var compact = false
 
-    var body: some View {
-        VStack(spacing: 0) {
-            if root == nil {
-                emptyState
+    func makeCoordinator() -> JSONTreeCoordinator {
+        JSONTreeCoordinator(compact: compact)
+    }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let coordinator = context.coordinator
+        let outline = JSONOutlineView()
+        outline.headerView = nil
+        outline.style = .plain
+        outline.backgroundColor = .clear
+        outline.rowHeight = compact ? 18 : 22
+        outline.indentationPerLevel = 14
+        outline.allowsMultipleSelection = true
+        outline.autoresizesOutlineColumn = false
+        outline.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
+        outline.intercellSpacing = NSSize(width: 0, height: 0)
+        outline.focusRingType = .none
+
+        let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("value"))
+        column.resizingMask = .autoresizingMask
+        outline.addTableColumn(column)
+        outline.outlineTableColumn = column
+
+        outline.dataSource = coordinator
+        outline.delegate = coordinator
+        outline.target = coordinator
+        outline.doubleAction = #selector(JSONTreeCoordinator.handleDoubleClick(_:))
+        outline.menu = coordinator.makeContextMenu()
+        outline.onCopy = { [weak coordinator] in coordinator?.copySelection() }
+        outline.onQuickLook = { [weak coordinator] in coordinator?.showSelectedValue() }
+
+        let scroll = NSScrollView()
+        scroll.documentView = outline
+        scroll.hasVerticalScroller = true
+        scroll.hasHorizontalScroller = false
+        scroll.autohidesScrollers = true
+        scroll.drawsBackground = false
+        scroll.contentView.drawsBackground = false
+
+        coordinator.outline = outline
+        coordinator.ignoreCommand(command)
+        return scroll
+    }
+
+    func updateNSView(_ scroll: NSScrollView, context: Context) {
+        context.coordinator.update(
+            document: document,
+            highlights: highlights,
+            searchMatches: searchMatches,
+            command: command
+        )
+    }
+}
+
+// MARK: - Coordinator
+
+@MainActor
+final class JSONTreeCoordinator: NSObject, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate {
+    weak var outline: JSONOutlineView?
+
+    private let compact: Bool
+    private var document: JSONDocument?
+    private var topLevel: [JSONTreeItem] = []
+    private var highlights = DiffHighlights.empty
+    private var searchMatches: Set<String> = []
+    private var lastCommandID: UUID?
+
+    private static let cellID = NSUserInterfaceItemIdentifier("JSONTreeCell")
+    /// Initial auto-expansion stops before the tree shows more rows than this.
+    private static let initialRowBudget = 300
+    private static let diffExpansionRowBudget = 3000
+
+    init(compact: Bool) {
+        self.compact = compact
+    }
+
+    func ignoreCommand(_ command: TreeCommand?) {
+        lastCommandID = command?.id
+    }
+
+    func update(
+        document: JSONDocument?,
+        highlights: DiffHighlights,
+        searchMatches: Set<String>,
+        command: TreeCommand?
+    ) {
+        guard let outline else { return }
+
+        if document !== self.document {
+            self.document = document
+            self.highlights = highlights
+            self.searchMatches = searchMatches
+            if let document {
+                let root = JSONTreeItem.root(document.value)
+                topLevel = root.isExpandable ? root.children : [root]
             } else {
-                treeScrollView
+                topLevel = []
             }
-        }
-        .background(Color.clear)
-        .onAppear { indexDiff() }
-        .onChange(of: diffResult) { _, _ in indexDiff() }
-        .onChange(of: searchQuery) { _, q in
-            if !q.isEmpty { autoExpandForSearch(q) }
-        }
-    }
-
-    private var emptyState: some View {
-        Text(String(localized: "No JSON to display", comment: "JSONTreeView empty state"))
-            .font(.system(size: 11))
-            .foregroundStyle(Color.vaultTextFaint)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var treeScrollView: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(visibleNodes) { node in
-                    TreeNodeRow(
-                        node: node,
-                        isExpanded: expandedPaths.contains(node.path),
-                        searchQuery: searchQuery,
-                        diffKind: diffIndex[node.path],
-                        paneRole: paneRole,
-                        onToggle: { toggleExpand(node) },
-                        onCopyValue: { onCopyValue(node) },
-                        onCopyPath: { onCopyPath(node.path) }
-                    )
-                }
+            outline.reloadData()
+            applyInitialExpansion()
+        } else {
+            var rowsChanged = false
+            if highlights != self.highlights {
+                self.highlights = highlights
+                rowsChanged = true
+                expandToChanges()
             }
-            .padding(.vertical, 6)
-            .padding(.horizontal, 6)
+            if searchMatches != self.searchMatches {
+                self.searchMatches = searchMatches
+                rowsChanged = true
+            }
+            if rowsChanged { refreshRowViews() }
+        }
+
+        if let command, command.id != lastCommandID {
+            lastCommandID = command.id
+            perform(command.action)
         }
     }
 
-    // MARK: - Derived state
+    // MARK: Commands
 
-    private var visibleNodes: [JSONNode] {
-        guard let root else { return [] }
-        return JSONTreeBuilder.visibleNodes(roots: [root], expanded: expandedPaths)
+    private func perform(_ action: TreeCommand.Action) {
+        guard let outline else { return }
+        switch action {
+        case .expandAll:
+            outline.expandItem(nil, expandChildren: true)
+        case .collapseAll:
+            outline.collapseItem(nil, collapseChildren: true)
+        case .reveal(let path):
+            reveal(path)
+        }
     }
 
-    // MARK: - Mutations
-
-    private func indexDiff() {
-        guard let result = diffResult else {
-            diffIndex = [:]
+    private func reveal(_ path: String) {
+        guard let outline else { return }
+        var candidates = topLevel
+        var target: JSONTreeItem?
+        while let next = candidates.first(where: { JSONPath.isDescendant(path, of: $0.path) }) {
+            if next.path == path { target = next; break }
+            outline.expandItem(next)
+            candidates = next.children
+        }
+        guard let target else {
+            outline.scrollRowToVisible(0)
+            outline.deselectAll(nil)
             return
         }
-        var idx: [String: DiffChange.Kind] = [:]
-        idx.reserveCapacity(result.changes.count)
-        for c in result.changes { idx[c.path] = c.kind }
-        diffIndex = idx
+        let row = outline.row(forItem: target)
+        guard row >= 0 else { return }
+        outline.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+        centerRow(row)
     }
 
-    private func toggleExpand(_ node: JSONNode) {
-        if expandedPaths.contains(node.path) {
-            expandedPaths.remove(node.path)
+    private func centerRow(_ row: Int) {
+        guard let outline, let clip = outline.enclosingScrollView?.contentView else { return }
+        let rect = outline.rect(ofRow: row)
+        let maxY = max(0, outline.bounds.height - clip.bounds.height)
+        let y = min(max(0, rect.midY - clip.bounds.height / 2), maxY)
+        clip.scroll(to: NSPoint(x: 0, y: y))
+        outline.enclosingScrollView?.reflectScrolledClipView(clip)
+    }
+
+    private func applyInitialExpansion() {
+        guard let outline else { return }
+        var frontier = topLevel
+        while true {
+            let expandable = frontier.filter(\.isExpandable)
+            guard !expandable.isEmpty else { break }
+            let added = expandable.reduce(0) { $0 + $1.value.childCount }
+            guard outline.numberOfRows + added <= Self.initialRowBudget else { break }
+            expandable.forEach { outline.expandItem($0) }
+            frontier = expandable.flatMap(\.children)
+        }
+        expandToChanges()
+    }
+
+    /// Opens every container that holds a diff so changes are visible without hunting.
+    private func expandToChanges() {
+        guard let outline, !highlights.containersWithChanges.isEmpty else { return }
+        func visit(_ items: [JSONTreeItem]) {
+            for item in items where item.isExpandable && highlights.containersWithChanges.contains(item.path) {
+                guard outline.numberOfRows < Self.diffExpansionRowBudget else { return }
+                outline.expandItem(item)
+                visit(item.children)
+            }
+        }
+        visit(topLevel)
+    }
+
+    private func refreshRowViews() {
+        guard let outline else { return }
+        outline.enumerateAvailableRowViews { rowView, row in
+            guard let rowView = rowView as? JSONRowView,
+                  let item = outline.item(atRow: row) as? JSONTreeItem else { return }
+            self.configure(rowView, for: item)
+        }
+    }
+
+    // MARK: Data source
+
+    func outlineView(_ outlineView: NSOutlineView, numberOfChildrenOfItem item: Any?) -> Int {
+        guard let item = item as? JSONTreeItem else { return topLevel.count }
+        return item.children.count
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, child index: Int, ofItem item: Any?) -> Any {
+        guard let item = item as? JSONTreeItem else { return topLevel[index] }
+        return item.children[index]
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, isItemExpandable item: Any) -> Bool {
+        (item as? JSONTreeItem)?.isExpandable ?? false
+    }
+
+    // MARK: Delegate
+
+    func outlineView(_ outlineView: NSOutlineView, rowViewForItem item: Any) -> NSTableRowView? {
+        let rowView = JSONRowView()
+        if let item = item as? JSONTreeItem { configure(rowView, for: item) }
+        return rowView
+    }
+
+    func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
+        guard let item = item as? JSONTreeItem else { return nil }
+        let cell = (outlineView.makeView(withIdentifier: Self.cellID, owner: nil) as? NSTableCellView) ?? makeCell()
+        cell.textField?.attributedStringValue = JSONRowText.attributed(for: item, compact: compact)
+        cell.toolTip = tooltip(for: item)
+        return cell
+    }
+
+    private func configure(_ rowView: JSONRowView, for item: JSONTreeItem) {
+        rowView.diffKind = highlights.kinds[item.path]
+        rowView.containsChanges = highlights.containersWithChanges.contains(item.path)
+        rowView.isSearchMatch = searchMatches.contains(item.path)
+    }
+
+    private func makeCell() -> NSTableCellView {
+        let cell = NSTableCellView()
+        cell.identifier = Self.cellID
+        let field = NSTextField(labelWithString: "")
+        field.lineBreakMode = .byTruncatingTail
+        field.maximumNumberOfLines = 1
+        field.translatesAutoresizingMaskIntoConstraints = false
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        cell.addSubview(field)
+        cell.textField = field
+        NSLayoutConstraint.activate([
+            field.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 2),
+            field.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor, constant: -6),
+            field.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+        ])
+        return cell
+    }
+
+    private func tooltip(for item: JSONTreeItem) -> String? {
+        guard case .string(let s) = item.value, s.utf8.count > 60 else { return nil }
+        return s.count > 2000 ? String(s.prefix(2000)) + "…" : s
+    }
+
+    // MARK: Copy
+
+    private var selectedItems: [JSONTreeItem] {
+        guard let outline else { return [] }
+        return outline.selectedRowIndexes.compactMap { outline.item(atRow: $0) as? JSONTreeItem }
+    }
+
+    /// Items the context menu acts on: the selection if the clicked row is part of it.
+    private var menuTargetItems: [JSONTreeItem] {
+        guard let outline else { return [] }
+        let clicked = outline.clickedRow
+        guard clicked >= 0 else { return selectedItems }
+        if outline.selectedRowIndexes.contains(clicked) { return selectedItems }
+        return (outline.item(atRow: clicked) as? JSONTreeItem).map { [$0] } ?? []
+    }
+
+    func copySelection() {
+        copy(Self.valueText(selectedItems))
+    }
+
+    private func copy(_ text: String) {
+        guard !text.isEmpty else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    /// One item → its value (strings unquoted). Several → "key": value lines, ready to paste into JSON.
+    static func valueText(_ items: [JSONTreeItem]) -> String {
+        if items.count == 1, let item = items.first {
+            if case .string(let s) = item.value { return s }
+            return JSONFormatter.format(item.value)
+        }
+        return items.map(keyValueText).joined(separator: ",\n")
+    }
+
+    static func keyValueText(_ item: JSONTreeItem) -> String {
+        let value = JSONFormatter.format(item.value)
+        if case .key(let key) = item.label { return "\(JSONFormatter.quote(key)): \(value)" }
+        return value
+    }
+
+    // MARK: Context menu
+
+    func makeContextMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.delegate = self
+        return menu
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let items = menuTargetItems
+        guard !items.isEmpty else { return }
+
+        addItem(to: menu, String(localized: "Copy Value", comment: "Tree context menu"), #selector(menuCopyValue))
+        addItem(to: menu, String(localized: "Copy Key and Value", comment: "Tree context menu"), #selector(menuCopyKeyValue))
+        if items.count == 1 {
+            addItem(to: menu, String(localized: "Copy Path", comment: "Tree context menu"), #selector(menuCopyPath))
+            addItem(to: menu, String(localized: "Show Full Value", comment: "Tree context menu"), #selector(menuShowValue))
+            if let item = items.first, Self.url(in: item) != nil {
+                addItem(to: menu, String(localized: "Open Link", comment: "Tree context menu"), #selector(menuOpenLink))
+            }
+            if let item = items.first, item.isExpandable {
+                menu.addItem(.separator())
+                addItem(to: menu, String(localized: "Expand Children", comment: "Tree context menu"), #selector(menuExpandChildren))
+                addItem(to: menu, String(localized: "Collapse Children", comment: "Tree context menu"), #selector(menuCollapseChildren))
+            }
+        }
+    }
+
+    private func addItem(to menu: NSMenu, _ title: String, _ action: Selector) {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.target = self
+        menu.addItem(item)
+    }
+
+    @objc private func menuCopyValue() { copy(Self.valueText(menuTargetItems)) }
+
+    @objc private func menuCopyKeyValue() {
+        copy(menuTargetItems.map(Self.keyValueText).joined(separator: ",\n"))
+    }
+
+    @objc private func menuCopyPath() { copy(menuTargetItems.first?.path ?? "") }
+
+    @objc private func menuShowValue() {
+        guard let outline, let item = menuTargetItems.first else { return }
+        showValuePopover(for: item, row: outline.row(forItem: item))
+    }
+
+    @objc private func menuOpenLink() {
+        guard let item = menuTargetItems.first, let url = Self.url(in: item) else { return }
+        NSWorkspace.shared.open(url)
+    }
+
+    @objc private func menuExpandChildren() {
+        guard let item = menuTargetItems.first else { return }
+        outline?.expandItem(item, expandChildren: true)
+    }
+
+    @objc private func menuCollapseChildren() {
+        guard let item = menuTargetItems.first else { return }
+        outline?.collapseItem(item, collapseChildren: true)
+    }
+
+    private static func url(in item: JSONTreeItem) -> URL? {
+        guard case .string(let s) = item.value,
+              s.hasPrefix("http://") || s.hasPrefix("https://") else { return nil }
+        return URL(string: s)
+    }
+
+    // MARK: Full value popover
+
+    @objc func handleDoubleClick(_ sender: Any?) {
+        guard let outline else { return }
+        let row = outline.clickedRow
+        guard row >= 0, let item = outline.item(atRow: row) as? JSONTreeItem else { return }
+        if item.isExpandable {
+            outline.isItemExpanded(item) ? outline.collapseItem(item) : outline.expandItem(item)
         } else {
-            expandedPaths.insert(node.path)
+            showValuePopover(for: item, row: row)
         }
     }
 
-    private func autoExpandForSearch(_ query: String) {
-        guard let root else { return }
-        let lower = query.lowercased()
-        var toExpand = Set<String>()
+    func showSelectedValue() {
+        guard let outline, let item = selectedItems.first else { return }
+        showValuePopover(for: item, row: outline.row(forItem: item))
+    }
 
-        func visit(_ node: JSONNode, ancestors: [String]) {
-            let keyMatch = node.key?.lowercased().contains(lower) == true
-            let valueMatch: Bool
-            if case .string(let s) = node.value {
-                valueMatch = s.lowercased().contains(lower)
-            } else {
-                valueMatch = false
-            }
-            if keyMatch || valueMatch {
-                toExpand.formUnion(ancestors)
-            }
-            for child in node.children {
-                visit(child, ancestors: ancestors + [node.path])
-            }
-        }
+    private func showValuePopover(for item: JSONTreeItem, row: Int) {
+        guard let outline, row >= 0 else { return }
+        let scroll = NSTextView.scrollableTextView()
+        guard let textView = scroll.documentView as? NSTextView else { return }
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.drawsBackground = false
+        textView.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        textView.textColor = .vaultText
+        textView.textContainerInset = NSSize(width: 8, height: 8)
+        textView.string = Self.valueText([item])
+        scroll.drawsBackground = false
+        scroll.frame = NSRect(x: 0, y: 0, width: 460, height: 260)
 
-        visit(root, ancestors: [])
-        expandedPaths.formUnion(toExpand)
+        let controller = NSViewController()
+        controller.view = scroll
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.contentViewController = controller
+        popover.contentSize = scroll.frame.size
+        popover.show(relativeTo: outline.rect(ofRow: row), of: outline, preferredEdge: .maxY)
+        textView.window?.makeFirstResponder(textView)
     }
 }
 
-// MARK: - Tree node row (per-row hover keeps the tree fast)
+// MARK: - Outline subclass (keyboard)
 
-private struct TreeNodeRow: View {
-    let node: JSONNode
-    let isExpanded: Bool
-    let searchQuery: String
-    let diffKind: DiffChange.Kind?
-    let paneRole: PaneRole
-    let onToggle: () -> Void
-    let onCopyValue: () -> Void
-    let onCopyPath: () -> Void
+final class JSONOutlineView: NSOutlineView {
+    var onCopy: (() -> Void)?
+    var onQuickLook: (() -> Void)?
 
-    @State private var isHovered = false
-    @State private var isCopied = false
-    @State private var isStringExpanded = false
+    @objc func copy(_ sender: Any?) { onCopy?() }
 
-    var body: some View {
-        HStack(alignment: .top, spacing: 4) {
-            indentation
-            disclosureButton
-            
-            
-            HStack(alignment: .top, spacing: 4) {
-                keyLabel
-                valueLabel
-                
-                Spacer(minLength: 8) 
-                
-                
-                copyValueButton
-                    .opacity((isHovered || isCopied) ? 1.0 : 0.0)
-                    .animation(.linear(duration: 0.1), value: isHovered)
-            }
-            .contentShape(Rectangle()) 
-            .onTapGesture {
-                executeCopyAction()
-            }
-            
-        }
-        .font(.system(.body, design: .monospaced))
-        .padding(.vertical, 3)
-        .padding(.horizontal, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(rowBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 6)) 
-        .overlay(alignment: .leading) {
-            if paneRole == .b, let kind = diffKind {
-                Rectangle()
-                    .fill(diffAccentColor(for: kind))
-                    .frame(width: 3)
-                    .clipShape(RoundedRectangle(cornerRadius: 1.5))
-            }
-        }
-        .onHover { isHovered = $0 }
-        .contextMenu {
-            Button(String(localized: "Copy value", comment: "Tree row context menu")) { executeCopyAction() }
-            Button(String(localized: "Copy path",  comment: "Tree row context menu")) { onCopyPath() }
+    // The app may run without an Edit menu (menu bar extra), so handle ⌘C / ⌘A directly.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard window?.firstResponder === self,
+              event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command
+        else { return super.performKeyEquivalent(with: event) }
+        switch event.charactersIgnoringModifiers {
+        case "c": onCopy?(); return true
+        case "a": selectAll(nil); return true
+        default:  return super.performKeyEquivalent(with: event)
         }
     }
 
-    // MARK: Row parts
+    override func keyDown(with event: NSEvent) {
+        if event.charactersIgnoringModifiers == " " {
+            onQuickLook?()
+            return
+        }
+        super.keyDown(with: event)
+    }
+}
 
-    private var indentation: some View {
-        Group {
-            if node.depth > 0 {
-                Spacer().frame(width: CGFloat(node.depth * 16))
-            }
+// MARK: - Row view (diff + search tint)
+
+final class JSONRowView: NSTableRowView {
+    var diffKind: DiffChange.Kind? { didSet { if oldValue != diffKind { needsDisplay = true } } }
+    var containsChanges = false { didSet { if oldValue != containsChanges { needsDisplay = true } } }
+    var isSearchMatch = false { didSet { if oldValue != isSearchMatch { needsDisplay = true } } }
+
+    override func drawBackground(in dirtyRect: NSRect) {
+        super.drawBackground(in: dirtyRect)
+        let shape = NSBezierPath(roundedRect: bounds.insetBy(dx: 4, dy: 1), xRadius: 4, yRadius: 4)
+        if let diffKind {
+            Self.color(for: diffKind).withAlphaComponent(0.16).setFill()
+            shape.fill()
+            Self.color(for: diffKind).setFill()
+            NSRect(x: 4, y: 3, width: 3, height: bounds.height - 6).fill()
+        } else if containsChanges {
+            NSColor.vaultPrimary.withAlphaComponent(0.55).setFill()
+            NSRect(x: 4, y: 5, width: 2, height: bounds.height - 10).fill()
+        }
+        if isSearchMatch {
+            NSColor.vaultPrimary.withAlphaComponent(0.28).setFill()
+            shape.fill()
         }
     }
 
-    private var disclosureButton: some View {
-        Group {
-            if !node.isLeaf {
-                Button(action: onToggle) {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(Color.vaultTextDim)
-                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                        .animation(.spring(duration: 0.18), value: isExpanded)
-                        .frame(width: 12, height: 12)
-                }
-                .buttonStyle(.plain)
-            } else {
-                Spacer().frame(width: 12)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var keyLabel: some View {
-        if let key = node.key {
-            Text(key).foregroundStyle(Color.vaultGreen)
-            Text(":").foregroundStyle(Color.vaultBracket)
-            Spacer().frame(width: 4)
-        }
-    }
-
-    @ViewBuilder
-    private var valueLabel: some View {
-        switch node.value {
-        case .null:
-            Text("null").foregroundStyle(Color.vaultTextFaint)
-        case .bool(let b):
-            Text(b ? "true" : "false").foregroundStyle(Color.vaultCyan)
-        case .integer(let n):
-            Text("\(n)").foregroundStyle(Color.vaultPurple)
-        case .double(let d):
-            Text(d.formatted()).foregroundStyle(Color.vaultPurple)
-        case .string(let s):
-            stringValueLabel(s)
-        case .array(let a):
-            Text(a.isEmpty ? "[]" : "[\(a.count)]").foregroundStyle(Color.vaultBracket)
-        case .object(let o):
-            Text(o.isEmpty ? "{}" : "{\(o.count)}").foregroundStyle(Color.vaultBracket)
-        }
-    }
-
-    
-    @ViewBuilder
-    private func stringValueLabel(_ s: String) -> some View {
-        if (s.hasPrefix("http://") || s.hasPrefix("https://")), let url = URL(string: s) {
-            Button {
-                NSWorkspace.shared.open(url)
-            } label: {
-                Text("\"\(s)\"")
-                    .foregroundStyle(Color.vaultCyan)
-                    .underline()
-            }
-            .buttonStyle(.plain)
-            .help(s)
-        } else if s.contains("\n") || s.contains("\r") || s.count > 100 {
-            if isStringExpanded {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("\"\(s)\"")
-                        .foregroundStyle(Color.vaultRed)
-                    
-                    Button {
-                        withAnimation(.snappy(duration: 0.15)) { isStringExpanded = false }
-                    } label: {
-                        Text(String(localized: "Ver menos", comment: "Collapse string"))
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(Color.vaultPrimary)
-                            .underline()
-                    }
-                    .buttonStyle(.plain)
-                }
-            } else {
-                
-                let displayParagraph = (s.contains("\n") || s.contains("\r"))
-                    ? (s.components(separatedBy: .newlines).first ?? "")
-                    : String(s.prefix(85))
-                
-                HStack(spacing: 6) {
-                    Text("\"\(displayParagraph)...\"")
-                        .foregroundStyle(Color.vaultRed)
-                        .lineLimit(1)
-                    
-                    Button {
-                        withAnimation(.snappy(duration: 0.15)) { isStringExpanded = true }
-                    } label: {
-                        Text(String(localized: "Ver más", comment: "Expand string"))
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(Color.vaultPrimary)
-                            .underline()
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        } else {
-            Text("\"\(s)\"").foregroundStyle(Color.vaultRed)
-        }
-    }
-    
-
-    private var copyValueButton: some View {
-        Image(systemName: "doc.on.doc")
-            .font(.system(size: 10, weight: .medium))
-            
-            .foregroundStyle(isCopied ? Color.vaultGreen : Color.vaultPrimary)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 3)
-            .background(Color.vaultBgCard, in: RoundedRectangle(cornerRadius: 4))
-            .padding(.trailing, 2)
-            .help(isCopied ? String(localized: "Copied!", comment: "Tree copy success") : String(localized: "Copy value", comment: "Tree copy tooltip"))
-    }
-
-    private func executeCopyAction() {
-        onCopyValue()
-        
-        withAnimation(.snappy(duration: 0.15)) {
-            isCopied = true
-        }
-        
-        Task {
-            try? await Task.sleep(for: .seconds(1.5))
-            withAnimation(.easeInOut(duration: 0.2)) {
-                isCopied = false
-            }
-        }
-    }
-
-    // MARK: Background / diff styling
-
-    @ViewBuilder
-    private var rowBackground: some View {
-        if let kind = diffKind {
-            switch paneRole {
-            case .a:
-                switch kind {
-                case .added:   Color.vaultGreen.opacity(0.18)
-                case .removed: Color.vaultRed.opacity(0.18)
-                case .changed: Color.vaultPrimary.opacity(0.18)
-                }
-            case .b:
-                diffAccentColor(for: kind).opacity(0.10)
-            }
-        } else if isMatchingSearch {
-            Color.vaultPrimary.opacity(0.25)
-        } else if isHovered {
-            Color.vaultPrimary.opacity(0.06)
-        } else {
-            Color.clear
-        }
-    }
-
-    private func diffAccentColor(for kind: DiffChange.Kind) -> Color {
+    static func color(for kind: DiffChange.Kind) -> NSColor {
         switch kind {
-        case .added:   return Color.vaultGreen
-        case .removed: return Color.vaultRed
-        case .changed: return Color.vaultPrimary
+        case .added:   return .jsonKey
+        case .removed: return .jsonString
+        case .changed: return .vaultPrimary
         }
-    }
-
-    private var isMatchingSearch: Bool {
-        guard !searchQuery.isEmpty else { return false }
-        let lower = searchQuery.lowercased()
-        if node.key?.lowercased().contains(lower) == true { return true }
-        if case .string(let s) = node.value, s.lowercased().contains(lower) { return true }
-        return false
     }
 }
 
-// MARK: - JSONValue → copyable string
+// MARK: - Row text
 
-extension JSONNode {
-    
-    
-    func copyableValueString() -> String {
-        switch value {
-        case .null:           return "null"
-        case .bool(let b):    return b ? "true" : "false"
-        case .integer(let n): return String(n)
-        case .double(let d):  return d.formatted()
-        case .string(let s):  return s
-        case .array, .object:
-            let any = JSONNode.anyValue(from: value)
-            if let data = try? JSONSerialization.data(withJSONObject: any, options: [.prettyPrinted]),
-               let str = String(data: data, encoding: .utf8) {
-                return str
+enum JSONRowText {
+    private static let maxStringPreview = 300
+
+    static func attributed(for item: JSONTreeItem, compact: Bool) -> NSAttributedString {
+        let font = NSFont.monospacedSystemFont(ofSize: compact ? 11 : 12, weight: .regular)
+        let out = NSMutableAttributedString()
+        func add(_ text: String, _ color: NSColor, underline: Bool = false) {
+            var attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
+            if underline { attrs[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+            out.append(NSAttributedString(string: text, attributes: attrs))
+        }
+
+        switch item.label {
+        case .key(let key): add(key, .jsonKey); add(": ", .vaultTextFaint)
+        case .index(let i): add("\(i): ", .vaultTextFaint)
+        case .none:         break
+        }
+
+        switch item.value {
+        case .null:
+            add("null", .vaultTextFaint)
+        case .bool(let b):
+            add(b ? "true" : "false", .jsonBool)
+        case .number(let n):
+            add(n, .jsonNumber)
+        case .string(let s):
+            let isLink = s.hasPrefix("http://") || s.hasPrefix("https://")
+            let preview = s.utf8.count > maxStringPreview ? String(s.prefix(maxStringPreview)) + "…" : s
+            add(JSONFormatter.quote(preview), isLink ? .jsonBool : .jsonString, underline: isLink)
+        case .array(let items):
+            if items.isEmpty { add("[]", .jsonBracket) } else {
+                add("[ ", .jsonBracket)
+                add(String(localized: "\(items.count) items", comment: "Tree: collapsed array summary"), .vaultTextFaint)
+                add(" ]", .jsonBracket)
             }
-            return ""
+        case .object(let members):
+            if members.isEmpty { add("{}", .jsonBracket) } else {
+                add("{ ", .jsonBracket)
+                add(String(localized: "\(members.count) keys", comment: "Tree: collapsed object summary"), .vaultTextFaint)
+                add(" }", .jsonBracket)
+            }
         }
-    }
-
-    private static func anyValue(from value: JSONValue) -> Any {
-        switch value {
-        case .null:            return NSNull()
-        case .bool(let b):     return b
-        case .integer(let n):  return n
-        case .double(let d):   return d
-        case .string(let s):   return s
-        case .array(let arr):  return arr.map { anyValue(from: $0) }
-        case .object(let obj): return obj.mapValues { anyValue(from: $0) }
-        }
+        return out
     }
 }

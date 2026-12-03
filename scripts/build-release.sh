@@ -126,14 +126,83 @@ create-dmg \
     --background "$DMG_BACKGROUND" \
     --window-pos 200 120 \
     --window-size 1000 660 \
-    --icon-size 115 \
-    --icon "$APP_NAME" 240 375 \
+    --icon-size 160 \
+    --icon "$APP_NAME" 280 430 \
     --hide-extension "$APP_NAME" \
-    --app-drop-link 760 375 \
+    --app-drop-link 720 430 \
     --no-internet-enable \
     "$DMG_PATH" \
     "$DMG_STAGING" \
     >/dev/null
+
+echo "==> Hiding icon labels"
+WRITABLE_DMG="${BUILD_DIR}/JSONVault-${VERSION}-rw.dmg"
+MOUNT_POINT="/tmp/jv-mount-$$"
+mkdir -p "$MOUNT_POINT"
+hdiutil convert "$DMG_PATH" -format UDRW -o "$WRITABLE_DMG" -quiet
+hdiutil attach -readwrite -noverify -noautoopen "$WRITABLE_DMG" \
+    -mountpoint "$MOUNT_POINT" -quiet
+
+# Patch DS_Store: zero out textSize in the icvp blob so Finder renders no labels.
+# Surgical byte-level edit — only the float bytes are touched; the rest of the
+# binary plist (including backgroundImageAlias) is left byte-for-byte identical.
+python3 - "$MOUNT_POINT/.DS_Store" << 'PYEOF'
+import sys, struct, plistlib
+
+path = sys.argv[1]
+with open(path, 'rb') as f:
+    raw = bytearray(f.read())
+
+MARKER = b'icvpblob'
+patched = 0
+offset = 0
+while True:
+    idx = raw.find(MARKER, offset)
+    if idx == -1:
+        break
+    len_off  = idx + 8
+    blob_len = struct.unpack('>I', raw[len_off:len_off+4])[0]
+    data_off = len_off + 4
+    blob     = bytes(raw[data_off:data_off + blob_len])
+    try:
+        pl        = plistlib.loads(blob)
+        cur_size  = pl.get('textSize')
+    except Exception:
+        cur_size  = None
+    if cur_size is not None and cur_size != 0.0:
+        # Locate the float bytes in the bplist blob and zero them in-place.
+        # Binary plist encodes reals as: 0x22 + 4-byte BE float32
+        #                             or 0x23 + 8-byte BE float64
+        old32 = b'\x22' + struct.pack('>f', float(cur_size))
+        old64 = b'\x23' + struct.pack('>d', float(cur_size))
+        new32 = b'\x22' + b'\x00' * 4
+        new64 = b'\x23' + b'\x00' * 8
+        replaced = False
+        for old, new in ((old32, new32), (old64, new64)):
+            fi = blob.find(old)
+            if fi != -1:
+                abs_fi = data_off + fi
+                raw[abs_fi:abs_fi + len(old)] = new
+                replaced = True
+                patched += 1
+                break
+        if not replaced:
+            print(f"  textSize={cur_size} found in plist but float bytes not located", file=sys.stderr)
+    offset = idx + 1
+
+with open(path, 'wb') as f:
+    f.write(raw)
+print(f"DS_Store patched ({patched} icvp block(s) → textSize=0)")
+PYEOF
+
+sleep 1
+sync
+hdiutil detach "$MOUNT_POINT" -quiet -force 2>/dev/null || true
+rmdir "$MOUNT_POINT" 2>/dev/null || true
+rm -f "$DMG_PATH"
+hdiutil convert "$WRITABLE_DMG" -format UDZO -imagekey zlib-level=9 \
+    -o "$DMG_PATH" -quiet
+rm -f "$WRITABLE_DMG"
 
 echo "==> Computing SHA256"
 SHA256="$(shasum -a 256 "$DMG_PATH" | awk '{print $1}')"

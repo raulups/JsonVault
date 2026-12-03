@@ -4,6 +4,17 @@ All notable changes to JSON Vault are documented here.
 
 ## [Unreleased]
 
+### Viewer, search, compare & cleaner overhaul
+- Own order-preserving JSON parser/formatter: key order, number literals (`1.50`, big ints) and `/` are kept exactly; integers 0/1 are no longer shown as booleans
+- Cleaner never returns a silent fragment: truncated/broken JSON is reported with line and column; repairs (smart quotes, trailing commas) only touch text outside strings
+- Cleaner: adb `threadtime` logcat format, interleaved logcat lines from other threads/tags are ignored, escaped (`{\"a\":1}`) and stringified JSON are unwrapped; cleaning runs off the main thread
+- JSON tree rebuilt on NSOutlineView: lazy children, smart initial expansion, multi-selection with ⌘C, context menu (copy value / key and value / path, open link, expand/collapse children), Space or double-click shows the full value
+- Raw mode uses a native selectable text view with background syntax colouring
+- Search: focuses on ⌘F, matches keys and all value types, shows "n/total", ↩ / ⇧↩ / ⌘G navigation, works in tree and raw modes
+- Compare: arrays aligned with LCS (an insertion no longer marks every following item as changed), per-side paths, collapsed containers show a marker when they hold changes, previous/next change navigation (⌥⌘↑ / ⌥⌘↓), "Identical" state
+- "Copy entire JSON" button and "Copy minified JSON" in each pane
+- Entries persist only `cleaned`; legacy `rawValue` keys are ignored when loading
+
 ### Added
 - Step G: Theme switching (System / Light / Dark) persisted to UserDefaults
 - Step G: Global hotkey ⌃⌥⌘J opens the popover from any app (Carbon RegisterEventHotKey)

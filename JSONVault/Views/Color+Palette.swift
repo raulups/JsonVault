@@ -139,6 +139,27 @@ extension NSColor {
         return NSColor(vaultHex: isDark ? "#1A1612" : "#EDE6D8")
     }
 
+    // MARK: JSON syntax (mirrors the SwiftUI palette, resolved per appearance)
+
+    static let jsonKey     = vaultDynamic(light: "#2E7D4F", dark: "#7BD49B")
+    static let jsonString  = vaultDynamic(light: "#C0392B", dark: "#E96B4A")
+    static let jsonNumber  = vaultDynamic(light: "#6B4FBB", dark: "#B19BFF")
+    static let jsonBool    = vaultDynamic(light: "#0277A8", dark: "#5DCAFF")
+    static let jsonBracket = vaultDynamic(light: "#B07B1A", dark: "#F2B33D")
+    static let vaultText   = vaultDynamic(light: "#1C1713", dark: "#F5EFE1")
+    static let vaultTextFaint = vaultDynamic(light: "#1C1713", dark: "#F5EFE1", lightAlpha: 0.45, darkAlpha: 0.40)
+    static let vaultPrimary = NSColor(vaultHex: "#F2B33D")
+
+    private static func vaultDynamic(
+        light: String, dark: String, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1
+    ) -> NSColor {
+        NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            return NSColor(vaultHex: isDark ? dark : light)
+                .withAlphaComponent(isDark ? darkAlpha : lightAlpha)
+        }
+    }
+
     convenience init(vaultHex hex: String) {
         let cleaned = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
         var int: UInt64 = 0

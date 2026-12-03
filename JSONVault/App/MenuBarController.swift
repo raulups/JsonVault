@@ -124,15 +124,13 @@ final class MenuBarController {
     @objc private func pasteAndSave() {
         guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else { return }
         let result = JSONCleaner.clean(text)
-        guard result.ok, let any = result.value else {
+        guard result.ok else {
             logger.warning("Clipboard does not contain valid JSON")
             return
         }
-        let value = JSONValue.from(any: any)
         let entry = Entry(
             title: String(localized: "Clipboard", comment: "Auto-title for clipboard save"),
-            cleaned: result.cleaned,
-            rawValue: value
+            cleaned: result.cleaned
         )
         Task {
             guard let storage = try? VaultStorage() else { return }
