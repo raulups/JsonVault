@@ -11,14 +11,17 @@ struct NewEntryPanel: View {
     @FocusState private var editorFocused: Bool
     @FocusState private var titleFocused: Bool
 
+    // Destination: nil = unorganized, set from vm.selectedFeature on appear
+    @State private var destinationFeatureId: UUID? = nil
 
     var body: some View {
         VStack(spacing: 0) {
-            
-            
+
+
             VStack(spacing: 0) {
                 panelHeader
                 titleAndStatus
+                destinationPicker
                 editorSection
                 previewSection
                 bottomBar
@@ -38,7 +41,10 @@ struct NewEntryPanel: View {
         .padding(10)
         
         .background(Color(red: 20 / 255.0, green: 17 / 255.0, blue: 14 / 255.0))
-        .onAppear { editorFocused = true }
+        .onAppear {
+            editorFocused = true
+            destinationFeatureId = vm.selectedFeature?.id
+        }
         .onDrop(of: [UTType.fileURL], isTargeted: nil) { providers in
             handleFileDrop(providers)
         }
@@ -134,6 +140,40 @@ struct NewEntryPanel: View {
         .padding(.horizontal, 14)
         .padding(.top, 12)
         .padding(.bottom, 8)
+    }
+
+    // MARK: - Destination picker
+
+    @ViewBuilder
+    private var destinationPicker: some View {
+        if !vm.projects.isEmpty {
+            HStack(spacing: 8) {
+                Image(systemName: "folder")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.vaultTextDim)
+                Text(String(localized: "Save to:", comment: "Destination picker label"))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.vaultTextDim)
+                Picker("", selection: $destinationFeatureId) {
+                    Text(String(localized: "Unorganized", comment: "Destination picker option"))
+                        .tag(UUID?.none)
+                    ForEach(vm.projects) { project in
+                        let projectFeatures = vm.features(for: project)
+                        if !projectFeatures.isEmpty {
+                            ForEach(projectFeatures) { feature in
+                                Text("\(project.name) / \(feature.name)")
+                                    .tag(UUID?.some(feature.id))
+                            }
+                        }
+                    }
+                }
+                .labelsHidden()
+                .font(.system(size: 11))
+                .frame(maxWidth: .infinity)
+            }
+            .padding(.horizontal, 14)
+            .padding(.bottom, 8)
+        }
     }
 
     private var statusPill: some View {
@@ -293,8 +333,9 @@ struct NewEntryPanel: View {
     private func saveTapped() {
         guard !isSaving else { return }
         isSaving = true
+        let fid = destinationFeatureId
         Task {
-            if let entry = await panelVM.buildEntry() {
+            if let entry = await panelVM.buildEntry(featureId: fid) {
                 await vm.saveNewEntry(entry)
                 await MainActor.run {
                     vm.showingNewEntryPanel = false

@@ -13,6 +13,7 @@ struct Entry: Identifiable, Codable, Equatable {
     var updatedAt: Date
     var starred: Bool
     var tags: [String]
+    var featureId: UUID?     // nil = unorganized
 
     init(
         id: UUID = UUID(),
@@ -21,7 +22,8 @@ struct Entry: Identifiable, Codable, Equatable {
         createdAt: Date = .now,
         updatedAt: Date = .now,
         starred: Bool = false,
-        tags: [String] = []
+        tags: [String] = [],
+        featureId: UUID? = nil
     ) {
         self.id = id
         self.title = title
@@ -31,6 +33,7 @@ struct Entry: Identifiable, Codable, Equatable {
         self.updatedAt = updatedAt
         self.starred = starred
         self.tags = tags
+        self.featureId = featureId
     }
 }
 

@@ -729,6 +729,6 @@ private struct ClosePaneButton: View {
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
-        .help(String(localized: "Close pane", comment: "Pane close tooltip"))
+        .help(String(localized: "Close panel", comment: "Pane close tooltip"))
     }
 }
